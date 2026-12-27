@@ -62,6 +62,21 @@ export default function BookingFields({ idPrefix, value, onChange }: Props) {
 
   return (
     <>
+      <details style={{ marginBottom: 14 }}>
+        <summary style={{ cursor: "pointer" }}>Import a booking confirmation</summary>
+        <p>Paste email text to find a reference on this device. Verify it before saving.</p>
+        <textarea
+          className="input"
+          aria-label="Confirmation text"
+          maxLength={30000}
+          onChange={(e) => {
+            const match = e.target.value.match(
+              /(?:confirmation|reservation|booking|pnr)(?:\s+(?:number|code|id|reference|ref))?[ \t]*[:#-]?[ \t]*([a-z0-9-]{5,24})\b/i,
+            );
+            if (match && /\d/.test(match[1])) onChange({ booking_ref: match[1], booking_status: "booked" });
+          }}
+        />
+      </details>
       <div>
         <label style={labelStyle}>BOOKING</label>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>

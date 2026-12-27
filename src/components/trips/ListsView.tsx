@@ -1,4 +1,5 @@
 "use client";
+import {loadTripSnapshot, saveTripSnapshot} from "@/lib/tripSnapshot";
 
 import { useCallback, useEffect, useRef, useState, type HTMLAttributes, type Ref } from "react";
 import {
@@ -78,6 +79,7 @@ export default function ListsView({ tripId, members, currentUserId, syncTick }: 
       .select("*")
       .eq("trip_id", tripId)
       .order("sort_order", { ascending: true });
+    if(data)saveTripSnapshot(tripId,{lists:data});else if(!navigator.onLine)return loadTripSnapshot(tripId)?.lists??null;
     return (data as ChecklistItem[] | null) ?? null;
   }, [supabase, tripId]);
 

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type { Expense, SavedPlace, TripMember } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
 import {
+  currencyDigits,
   centsToInput,
   formatMoney,
   parseMoney,
@@ -84,9 +85,36 @@ export default function AddExpenseSheet({
   const isSettlement = expense?.is_settlement ?? false;
 
   const [description, setDescription] = useState(expense?.description ?? "");
-  const [amountInput, setAmountInput] = useState(expense ? centsToInput(expense.amount_cents, currency) : "");
+  const [source, setSource] = useState(expense?.original_currency ?? currency);
+  const [rate, setRate] = useState(String(expense?.conversion_rate ?? ""));
+  const [fetching, setFetching] = useState(false);
+  const [quote, setQuote] = useState("");
+  const foreign = source !== currency;
+  async function getRate() {
+    setFetching(true);
+    try {
+      const res = await fetch("https://api.frankfurter.dev/v1/latest?base=" + source + "&symbols=" + currency, {
+        signal: AbortSignal.timeout(8000),
+      });
+      const data = await res.json();
+      if (!(data.rates?.[currency] > 0)) throw Error();
+      setRate(String(data.rates[currency]));
+      setQuote("Frankfurter · " + data.date);
+    } catch {
+      setQuote("Rate unavailable. Enter a rate manually.");
+    } finally {
+      setFetching(false);
+    }
+  }
+  const [amountInput, setAmountInput] = useState(
+    expense?.original_amount
+      ? String(expense.original_amount)
+      : expense
+        ? centsToInput(expense.amount_cents, currency)
+        : "",
+  );
   const [paidBy, setPaidBy] = useState(
-    expense?.paid_by && memberIds.includes(expense.paid_by) ? expense.paid_by : currentUserId
+    expense?.paid_by && memberIds.includes(expense.paid_by) ? expense.paid_by : currentUserId,
   );
   const [spentOn, setSpentOn] = useState(expense?.spent_on ?? todayLocal());
   const [category, setCategory] = useState(expense?.category ?? "");
@@ -95,12 +123,19 @@ export default function AddExpenseSheet({
   const [selected, setSelected] = useState<string[]>(initial.selected);
   const [exact, setExact] = useState<Record<string, string>>(initial.exact);
   const [weights, setWeights] = useState<Record<string, string>>(() =>
-    Object.fromEntries(memberIds.map((id) => [id, "1"]))
+    Object.fromEntries(memberIds.map((id) => [id, "1"])),
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const amountCents = parseMoney(amountInput, currency);
+  const original = parseMoney(amountInput, source);
+  const units = original === null ? null : original / 10 ** currencyDigits(source);
+  const converted = Math.round((units ?? 0) * Number(rate) * 10 ** currencyDigits(currency));
+  const amountCents = foreign
+    ? !fetching && Number.isSafeInteger(converted) && converted > 0
+      ? converted
+      : null
+    : original;
 
   // Shares for the current mode, plus a message when they don't work out.
   let shares: ShareInput[] = [];
@@ -147,7 +182,10 @@ export default function AddExpenseSheet({
     if (!canSave || amountCents === null) return;
     setSaving(true);
     setError(null);
-    const { error } = await supabase.rpc("save_expense", {
+    const { error } = await supabase.rpc("save_converted_expense", {
+      p_currency: foreign ? source : null,
+      p_original: foreign ? units : null,
+      p_rate: foreign ? Number(rate) : null,
       p_trip_id: tripId,
       p_expense_id: expense?.id ?? null,
       p_description: description.trim(),
@@ -220,10 +258,58 @@ export default function AddExpenseSheet({
             />
           </div>
 
-          <div style={{ display: "flex", gap: "12px" }}>
+          {!isSettlement && (
+            <div className="plan-tools">
+              <label>
+                Paid in{" "}
+                <select
+                  aria-label="Paid in"
+                  disabled={fetching}
+                  value={source}
+                  onChange={(e) => {
+                    setSource(e.target.value);
+                    setRate("");
+                    setQuote("");
+                  }}
+                >
+                  {Array.from(new Set([currency, source, ...Intl.supportedValuesOf("currency")])).map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              {foreign && (
+                <>
+                  <label>
+                    1 {source} in {currency}
+                    <input
+                      className="input"
+                      type="number"
+                      min="0"
+                      step="any"
+                      disabled={fetching}
+                      value={rate}
+                      onChange={(e) => {
+                        setRate(e.target.value);
+                        setQuote("Manual rate");
+                      }}
+                    />
+                  </label>
+                  <button type="button" disabled={fetching} className="btn btn-ghost btn-sm" onClick={getRate}>
+                    {fetching ? "Getting rate…" : "Use latest rate"}
+                  </button>
+                  <small>{quote}</small>
+                  <b>
+                    {amountCents ? formatMoney(amountCents, currency) : "Enter amount and rate"} · Rate saved with
+                    expense
+                  </b>
+                </>
+              )}
+            </div>
+          )}
+          <div style={{ display: "flex", gap: 12 }}>
             <div style={{ flex: 1 }}>
               <label htmlFor="expense-amount" style={labelStyle}>
-                AMOUNT ({currency}) *
+                AMOUNT ({source}) *
               </label>
               <input
                 id="expense-amount"
@@ -331,14 +417,21 @@ export default function AddExpenseSheet({
                   <div key={id} style={{ display: "flex", alignItems: "center", gap: "10px", minHeight: 40 }}>
                     {mode === "even" ? (
                       <label
-                        style={{ flex: 1, display: "flex", alignItems: "center", gap: "10px", fontSize: "14px", cursor: "pointer" }}
+                        style={{
+                          flex: 1,
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "10px",
+                          fontSize: "14px",
+                          cursor: "pointer",
+                        }}
                       >
                         <input
                           type="checkbox"
                           checked={selected.includes(id)}
                           onChange={(e) =>
                             setSelected((prev) =>
-                              e.target.checked ? [...prev, id] : prev.filter((x) => x !== id)
+                              e.target.checked ? [...prev, id] : prev.filter((x) => x !== id),
                             )
                           }
                         />
@@ -412,6 +505,6 @@ export default function AddExpenseSheet({
         </form>
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

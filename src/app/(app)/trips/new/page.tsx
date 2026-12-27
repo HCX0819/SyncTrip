@@ -40,32 +40,9 @@ export default function NewTripPage() {
         return;
       }
 
-      // Create trip
-      const { data: trip, error: tripErr } = await supabase
-        .from("trips")
-        .insert({
-          name: capitalizeFirst(form.name),
-          destination: capitalizeFirst(form.destination),
-          start_date: form.start_date || null,
-          end_date: form.end_date || null,
-          created_by: user.id,
-        })
-        .select()
-        .single();
-
-      if (tripErr || !trip) {
-        setError(tripErr?.message ?? "Failed to create trip");
-        return;
-      }
-
-      // Add creator as owner
-      await supabase.from("trip_members").insert({
-        trip_id: trip.id,
-        user_id: user.id,
-        role: "owner",
-      });
-
-      router.push(`/trips/${trip.id}`);
+      const {data:id,error}=await supabase.rpc("create_owned_trip",{p_name:capitalizeFirst(form.name),p_destination:capitalizeFirst(form.destination),p_start:form.start_date||null,p_end:form.end_date||null});
+if(error||!id){setError(error?.message??"Could not create trip");return}
+router.push("/trips/"+id);
     });
   }
 

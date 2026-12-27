@@ -4,7 +4,7 @@
 // there. Every storage access is wrapped: localStorage can be missing, full or
 // blocked (private mode), and a broken snapshot must never break the page.
 // Call only from effects and event handlers, never during render.
-import type { ItineraryItem, SavedPlace, Trip, TripMember } from "./types";
+import type { ChecklistItem, Expense, ItineraryItem, SavedPlace, Trip, TripMember } from "./types";
 
 const PREFIX = "synctrip:trip:";
 
@@ -12,7 +12,7 @@ export interface TripSnapshotData {
   trip: Trip;
   members: TripMember[];
   places: SavedPlace[];
-  items: ItineraryItem[];
+  items: ItineraryItem[]; lists:ChecklistItem[]; expenses:Expense[];
 }
 
 export type TripSnapshot = Partial<TripSnapshotData> & {
@@ -41,6 +41,7 @@ export function saveTripSnapshot(tripId: string, data: Partial<TripSnapshotData>
     const previous = loadTripSnapshot(tripId);
     const updated = { ...(previous?.updated ?? {}) };
     for (const key of Object.keys(data) as (keyof TripSnapshotData)[]) updated[key] = now;
+    if(data.trip) data={...data,trip:{...data.trip,invite_token:undefined}};
     const next: TripSnapshot = { ...previous, ...data, savedAt: now, updated };
     localStorage.setItem(PREFIX + tripId, JSON.stringify(next));
   } catch {

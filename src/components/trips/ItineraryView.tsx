@@ -1,6 +1,18 @@
 "use client";
+import DayMap from "./DayMap";
+import { suggest } from "@/lib/plan";
 
-import { Fragment, useCallback, useEffect, useRef, useState, useTransition, type HTMLAttributes, type ReactNode, type Ref } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type HTMLAttributes,
+  type ReactNode,
+  type Ref,
+} from "react";
 import {
   DndContext,
   DragOverlay,
@@ -106,7 +118,7 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
   const fetchItems = useCallback(async () => {
@@ -134,7 +146,7 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
       setItems(saved.items);
       setSavedAt(saved.updated.items ?? saved.savedAt);
     },
-    [trip.id]
+    [trip.id],
   );
 
   const syncFromServer = useCallback(async () => {
@@ -168,11 +180,9 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
     syncFromServer();
   }, [syncTick, syncFromServer]);
 
-  const placeFor = (item: ItineraryItem) =>
-    item.place ?? places.find((p) => p.id === item.place_id);
+  const placeFor = (item: ItineraryItem) => item.place ?? places.find((p) => p.id === item.place_id);
 
-  const dayItems = (day: number) =>
-    items.filter((i) => i.day_index === day && placeFor(i)).sort(bySortOrder);
+  const dayItems = (day: number) => items.filter((i) => i.day_index === day && placeFor(i)).sort(bySortOrder);
 
   const currentDayItems = dayItems(currentDay);
   const currentDayDate = tripDayDate(trip.start_date, currentDay);
@@ -185,7 +195,7 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
   const route = useRouteLegs(trip.id, travelMode, currentDayPoints);
   const dayLoad = computeDayLoad(
     currentDayItems.map((item) => ({ ...item, category: placeFor(item)!.category })),
-    route.legs
+    route.legs,
   );
 
   const currentWeather =
@@ -228,9 +238,7 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
     if (from < 0 || to < 0 || from === to) return;
     const orderedIds = arrayMove(ids, from, to);
     const position = new Map(orderedIds.map((id, idx) => [id, idx + 1]));
-    const next = items.map((i) =>
-      position.has(i.id) ? { ...i, sort_order: position.get(i.id)! } : i
-    );
+    const next = items.map((i) => (position.has(i.id) ? { ...i, sort_order: position.get(i.id)! } : i));
     persistDay(next, currentDay, orderedIds);
   }
 
@@ -282,8 +290,8 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
     if (updateError) {
       setItems((prev) =>
         prev.map((i) =>
-          i.id === itemId ? { ...i, start_time: before.start_time, end_time: before.end_time } : i
-        )
+          i.id === itemId ? { ...i, start_time: before.start_time, end_time: before.end_time } : i,
+        ),
       );
       setError("Couldn't save the time. Please try again.");
     }
@@ -309,6 +317,20 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
     });
   }
 
+  const [preview, setPreview] = useState(false);
+  const draft = preview ? suggest(trip, places, items) : [];
+  function applyPlan() {
+    startTransition(async () => {
+      const { data, error } = await supabase.from("itinerary_items").insert(draft).select(ITINERARY_SELECT);
+      if (error || !data) {
+        setError("Could not save the plan. Refresh and try again.");
+        return;
+      }
+      setItems((prev) => [...prev, ...data]);
+      setPreview(false);
+      onUpdate();
+    });
+  }
   const draggingItem = draggingId ? items.find((i) => i.id === draggingId) : undefined;
   const draggingPlace = draggingItem ? placeFor(draggingItem) : undefined;
 
@@ -324,7 +346,8 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
     >
       <div
         style={{
-          height: "calc(100dvh - 160px)",
+          height: "100%",
+          minHeight: 0,
           display: "flex",
           flexDirection: "column",
           background: "var(--bg)",
@@ -353,205 +376,239 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
           ))}
         </div>
 
-        {/* Day Schedule Content */}
-        <div
-          style={{
-            flex: 1,
-            overflowY: "auto",
-            padding: "20px 20px calc(var(--tab-height) + 80px)",
-          }}
-        >
+        <div className="day-split">
+          <DayMap places={currentDayItems.map((x) => placeFor(x)!)} />
+
           <div
             style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: "20px",
+              flex: 1,
+              overflowY: "auto",
+              padding: "20px 20px calc(var(--tab-height) + 80px)",
             }}
           >
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-                <h2
-                  style={{
-                    fontFamily: "var(--font-serif)",
-                    fontSize: "22px",
-                    fontWeight: 400,
-                  }}
-                >
-                  {dayLabel(currentDay)}
-                </h2>
-                {currentWeather && <DayWeather day={currentWeather} />}
-              </div>
-              <p style={{ color: "var(--text-muted)", fontSize: "13px" }}>
-                {currentDayItems.length}{" "}
-                {currentDayItems.length === 1 ? "activity" : "activities"} scheduled
-              </p>
-              {!loading && currentDayItems.length > 0 && <DayLoadSummary load={dayLoad} />}
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
-              <TravelModeToggle mode={travelMode} onChange={setTravelMode} />
-              <button
-                id="add-to-day-btn"
-                className="btn btn-primary btn-sm"
-                onClick={() => setShowAssignModal(true)}
-                disabled={readOnly}
-              >
-                + Add Spot
-              </button>
-            </div>
-          </div>
-
-          {readOnly && savedAt && (
-            <p style={{ color: "var(--text-muted)", fontSize: "12px", marginBottom: "12px" }}>
-              Offline — saved {formatSavedAt(savedAt)}
-            </p>
-          )}
-
-          {error && (
             <div
-              role="alert"
               style={{
                 display: "flex",
-                alignItems: "center",
                 justifyContent: "space-between",
-                gap: "12px",
-                padding: "10px 14px",
-                marginBottom: "16px",
-                borderRadius: "var(--radius-md)",
-                border: "1px solid var(--accent)",
-                background: "var(--accent-dim)",
-                color: "var(--text)",
-                fontSize: "13px",
+                alignItems: "center",
+                marginBottom: "20px",
               }}
             >
-              <span>{error}</span>
-              <button
-                onClick={() => setError(null)}
-                aria-label="Dismiss"
-                style={{ background: "none", border: "none", color: "var(--text-muted)", fontSize: "16px", cursor: "pointer" }}
-              >
-                ×
-              </button>
-            </div>
-          )}
-
-          {loading ? (
-            <div style={{ padding: "40px 0", textAlign: "center", color: "var(--text-muted)" }}>
-              Loading itinerary…
-            </div>
-          ) : currentDayItems.length === 0 ? (
-            <div
-              style={{
-                padding: "48px 24px",
-                textAlign: "center",
-                border: "1px dashed var(--border)",
-                borderRadius: "var(--radius-lg)",
-                background: "rgba(245,241,234,0.03)",
-              }}
-            >
-              <div style={{ fontSize: "32px", marginBottom: "12px", opacity: 0.4 }}>📅</div>
-              <p
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "17px",
-                  marginBottom: "6px",
-                }}
-              >
-                Day {currentDay} is empty
-              </p>
-              <p style={{ color: "var(--text-muted)", fontSize: "13px", marginBottom: "20px" }}>
-                Choose places from your saved moodboard to schedule this day.
-              </p>
-              <button
-                className="btn btn-ghost btn-sm"
-                onClick={() => setShowAssignModal(true)}
-                disabled={readOnly}
-              >
-                Select places
-              </button>
-            </div>
-          ) : (
-            <SortableContext
-              items={currentDayItems.map((i) => i.id)}
-              strategy={verticalListSortingStrategy}
-            >
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                {currentDayItems.map((item, index) => (
-                  <Fragment key={item.id}>
-                    {index > 0 && (
-                      <TravelLeg
-                        leg={route.legs[index - 1]}
-                        mode={travelMode}
-                        exact={route.exact}
-                        hidden={draggingId !== null}
-                      />
-                    )}
-                    <SortableCard
-                      item={item}
-                      place={placeFor(item)!}
-                      index={index}
-                      warning={closedWarning(placeFor(item)!, currentDayDate)}
-                      currentDay={currentDay}
-                      dayOptions={dayOptions}
-                      disabled={isPending || readOnly}
-                      calendarUrl={googleCalendarUrl(trip, item as CalendarItem, placeFor(item)!)}
-                      onMove={(day) => moveToDay(item.id, day)}
-                      onRemove={() => removeItem(item.id)}
-                      footer={
-                        <ItemTimePicker
-                          startTime={item.start_time}
-                          endTime={item.end_time}
-                          overlapping={dayLoad.overlapping.has(item.id)}
-                          disabled={readOnly}
-                          onSave={(start, end) => saveTimes(item.id, start, end)}
-                        />
-                      }
-                    />
-                  </Fragment>
-                ))}
-              </div>
-            </SortableContext>
-          )}
-
-          {/* Items whose day no longer exists (e.g. the trip was shortened) */}
-          {!loading && unscheduledItems.length > 0 && (
-            <section style={{ marginTop: "32px" }}>
-              <h3
-                style={{
-                  fontFamily: "var(--font-serif)",
-                  fontSize: "18px",
-                  fontWeight: 400,
-                  marginBottom: "4px",
-                }}
-              >
-                Unscheduled
-              </h3>
-              <p style={{ color: "var(--text-muted)", fontSize: "13px", marginBottom: "12px" }}>
-                These were planned for days outside the current trip dates. Move them to a day.
-              </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                {unscheduledItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="card"
-                    style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: "14px" }}
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                  <h2
+                    style={{
+                      fontFamily: "var(--font-serif)",
+                      fontSize: "22px",
+                      fontWeight: 400,
+                    }}
                   >
-                    <CardBody
-                      place={placeFor(item)!}
-                      badge={`D${item.day_index}`}
-                      currentDay={null}
-                      dayOptions={dayOptions}
-                      disabled={isPending || readOnly}
-                      onMove={(day) => moveToDay(item.id, day)}
-                      onRemove={() => removeItem(item.id)}
-                    />
-                  </div>
-                ))}
+                    {dayLabel(currentDay)}
+                  </h2>
+                  {currentWeather && <DayWeather day={currentWeather} />}
+                </div>
+                <p style={{ color: "var(--text-muted)", fontSize: "13px" }}>
+                  {currentDayItems.length} {currentDayItems.length === 1 ? "activity" : "activities"} scheduled
+                </p>
+                {!loading && currentDayItems.length > 0 && <DayLoadSummary load={dayLoad} />}
               </div>
-            </section>
-          )}
-        </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+                <TravelModeToggle mode={travelMode} onChange={setTravelMode} />
+                <button
+                  id="add-to-day-btn"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => setShowAssignModal(true)}
+                  disabled={readOnly}
+                >
+                  + Add Spot
+                </button>
+              </div>
+            </div>
 
+            {readOnly && savedAt && (
+              <p style={{ color: "var(--text-muted)", fontSize: "12px", marginBottom: "12px" }}>
+                Offline — saved {formatSavedAt(savedAt)}
+              </p>
+            )}
+
+            {error && (
+              <div
+                role="alert"
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "12px",
+                  padding: "10px 14px",
+                  marginBottom: "16px",
+                  borderRadius: "var(--radius-md)",
+                  border: "1px solid var(--accent)",
+                  background: "var(--accent-dim)",
+                  color: "var(--text)",
+                  fontSize: "13px",
+                }}
+              >
+                <span>{error}</span>
+                <button
+                  onClick={() => setError(null)}
+                  aria-label="Dismiss"
+                  style={{
+                    background: "none",
+                    border: "none",
+                    color: "var(--text-muted)",
+                    fontSize: "16px",
+                    cursor: "pointer",
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            )}
+
+            {!loading && !readOnly && (
+              <div className="plan-tools">
+                <button className="btn btn-ghost btn-sm" onClick={() => setPreview(!preview)}>
+                  {preview ? "Close preview" : "✦ Generate itinerary"}
+                </button>
+                {preview && (
+                  <>
+                    <p>
+                      Based on votes, nearby stops and closed days. Existing stops stay in place. Check times
+                      before traveling.
+                    </p>
+                    {draft.map((x) => (
+                      <div key={x.place_id}>
+                        <b>
+                          Day {x.day_index} · {x.start_time}
+                        </b>{" "}
+                        · {places.find((p) => p.id === x.place_id)?.title}
+                      </div>
+                    ))}
+                    {draft.length ? (
+                      <button className="btn btn-primary btn-sm" disabled={isPending} onClick={applyPlan}>
+                        Add {draft.length} stops
+                      </button>
+                    ) : (
+                      "No eligible stops left."
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {loading ? (
+              <div style={{ padding: "40px 0", textAlign: "center", color: "var(--text-muted)" }}>
+                Loading itinerary…
+              </div>
+            ) : currentDayItems.length === 0 ? (
+              <div
+                style={{
+                  padding: "48px 24px",
+                  textAlign: "center",
+                  border: "1px dashed var(--border)",
+                  borderRadius: "var(--radius-lg)",
+                  background: "rgba(245,241,234,0.03)",
+                }}
+              >
+                <div style={{ fontSize: "32px", marginBottom: "12px", opacity: 0.4 }}>📅</div>
+                <p
+                  style={{
+                    fontFamily: "var(--font-serif)",
+                    fontSize: "17px",
+                    marginBottom: "6px",
+                  }}
+                >
+                  Day {currentDay} is empty
+                </p>
+                <p style={{ color: "var(--text-muted)", fontSize: "13px", marginBottom: "20px" }}>
+                  Choose places from your saved moodboard to schedule this day.
+                </p>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setShowAssignModal(true)}
+                  disabled={readOnly}
+                >
+                  Select places
+                </button>
+              </div>
+            ) : (
+              <SortableContext items={currentDayItems.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  {currentDayItems.map((item, index) => (
+                    <Fragment key={item.id}>
+                      {index > 0 && (
+                        <TravelLeg
+                          leg={route.legs[index - 1]}
+                          mode={travelMode}
+                          exact={route.exact}
+                          hidden={draggingId !== null}
+                        />
+                      )}
+                      <SortableCard
+                        item={item}
+                        place={placeFor(item)!}
+                        index={index}
+                        warning={closedWarning(placeFor(item)!, currentDayDate)}
+                        currentDay={currentDay}
+                        dayOptions={dayOptions}
+                        disabled={isPending || readOnly}
+                        calendarUrl={googleCalendarUrl(trip, item as CalendarItem, placeFor(item)!)}
+                        onMove={(day) => moveToDay(item.id, day)}
+                        onRemove={() => removeItem(item.id)}
+                        footer={
+                          <ItemTimePicker
+                            startTime={item.start_time}
+                            endTime={item.end_time}
+                            overlapping={dayLoad.overlapping.has(item.id)}
+                            disabled={readOnly}
+                            onSave={(start, end) => saveTimes(item.id, start, end)}
+                          />
+                        }
+                      />
+                    </Fragment>
+                  ))}
+                </div>
+              </SortableContext>
+            )}
+
+            {/* Items whose day no longer exists (e.g. the trip was shortened) */}
+            {!loading && unscheduledItems.length > 0 && (
+              <section style={{ marginTop: "32px" }}>
+                <h3
+                  style={{
+                    fontFamily: "var(--font-serif)",
+                    fontSize: "18px",
+                    fontWeight: 400,
+                    marginBottom: "4px",
+                  }}
+                >
+                  Unscheduled
+                </h3>
+                <p style={{ color: "var(--text-muted)", fontSize: "13px", marginBottom: "12px" }}>
+                  These were planned for days outside the current trip dates. Move them to a day.
+                </p>
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  {unscheduledItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="card"
+                      style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: "14px" }}
+                    >
+                      <CardBody
+                        place={placeFor(item)!}
+                        badge={`D${item.day_index}`}
+                        currentDay={null}
+                        dayOptions={dayOptions}
+                        disabled={isPending || readOnly}
+                        onMove={(day) => moveToDay(item.id, day)}
+                        onRemove={() => removeItem(item.id)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        </div>
         {/* Assign Place Modal */}
         {showAssignModal && (
           <div className="modal-backdrop" onClick={() => setShowAssignModal(false)}>
@@ -576,7 +633,15 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
                   No places saved in this trip yet. Add places to your moodboard first!
                 </div>
               ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: "10px", maxHeight: "50vh", overflowY: "auto" }}>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "10px",
+                    maxHeight: "50vh",
+                    overflowY: "auto",
+                  }}
+                >
                   {places.map((place) => {
                     const isAlreadyInCurrentDay = currentDayItems.some((i) => i.place_id === place.id);
                     return (
@@ -682,9 +747,7 @@ function DayPill({
       }}
     >
       <span>{dayPart}</span>
-      {datePart && (
-        <span style={{ fontSize: "11px", fontWeight: 400, opacity: 0.8 }}>{datePart}</span>
-      )}
+      {datePart && <span style={{ fontSize: "11px", fontWeight: 400, opacity: 0.8 }}>{datePart}</span>}
       {count > 0 && (
         <span
           style={{
@@ -733,20 +796,18 @@ function SortableCard({
   /** Full-width row under the card's main row (e.g. the time picker). */
   footer?: ReactNode;
 }) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: item.id, disabled });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id: item.id, disabled });
 
   return (
     <div
       ref={setNodeRef}
+      id={"stop-" + (index + 1)}
       className="card"
+      onClick={(e) =>
+        !(e.target as Element).closest("button,input,a,select,textarea") &&
+        document.getElementById("pin-" + (index + 1))?.focus({ preventScroll: true })
+      }
       style={{
         padding: "14px 16px",
         display: "flex",
@@ -759,12 +820,7 @@ function SortableCard({
       }}
     >
       {/* Only the handle starts a drag, so swiping the card still scrolls */}
-      <DragHandle
-        label={place.title}
-        ref={setActivatorNodeRef}
-        {...attributes}
-        {...listeners}
-      />
+      <DragHandle label={place.title} ref={setActivatorNodeRef} {...attributes} {...listeners} />
       <CardBody
         place={place}
         badge={String(index + 1)}

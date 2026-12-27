@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Trip, TripMember, SavedPlace } from "@/lib/types";
+import AlertToggle from "./AlertToggle";
+import OfflineRecords from "./OfflineRecords";
 import MoodboardView from "./MoodboardView";
 import MapView from "./MapView";
 import ItineraryView from "./ItineraryView";
@@ -160,7 +162,7 @@ export default function TripTabs({ trip: serverTrip, members: serverMembers, pla
       {/* Trip Header */}
       <header
         style={{
-          padding: "52px 20px 0",
+          padding:online?"max(18px, env(safe-area-inset-top)) 16px 0":"52px 16px 0",
           background: "var(--surface)",
           borderBottom: "1px solid var(--border)",
           position: "sticky",
@@ -334,10 +336,10 @@ export default function TripTabs({ trip: serverTrip, members: serverMembers, pla
         </div>
 
         {/* Tabs */}
-        <div style={{ display: "flex", gap: "0" }}>
+        <div style={{ display: "flex", gap: "0", overflowX:"auto" }}>
           {tabs.map((tab) => (
             <button
-              key={tab.id}
+              key={tab.id} className="trip-tab"
               id={`tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               style={{
@@ -367,7 +369,7 @@ export default function TripTabs({ trip: serverTrip, members: serverMembers, pla
       {/* Tab content */}
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", minHeight: 0 }}>
         {activeTab === "moodboard" && (
-          <MoodboardView
+          <MoodboardView alerts={<AlertToggle tripId={trip.id}/>} syncTick={syncTick} onPlan={()=>setActiveTab("itinerary")}
             trip={trip}
             places={places}
             currentUserId={currentUserId}
@@ -389,10 +391,11 @@ export default function TripTabs({ trip: serverTrip, members: serverMembers, pla
         {activeTab === "itinerary" && (
           <ItineraryView trip={trip} places={places} onUpdate={refreshPlaces} syncTick={syncTick} />
         )}
-        {activeTab === "lists" && (
+        {!online&&(activeTab==="lists"||activeTab==="expenses")&&<OfflineRecords key={activeTab} tab={activeTab} trip={trip}/>}
+        {online&&activeTab === "lists" && (
           <ListsView tripId={trip.id} members={members} currentUserId={currentUserId} syncTick={syncTick} />
         )}
-        {activeTab === "expenses" && (
+        {online&&activeTab === "expenses" && (
           <ExpensesView
             trip={trip}
             members={members}
@@ -419,7 +422,7 @@ export default function TripTabs({ trip: serverTrip, members: serverMembers, pla
               Invite to {trip.name}
             </h2>
             <p style={{ color: "var(--text-muted)", fontSize: "14px", marginBottom: "24px" }}>
-              Share this link with your travel crew. Anyone who opens it will join the trip.
+              Share this link with your travel crew. Anyone with this link can see the trip name and destination, then sign in to join.
             </p>
             <div
               style={{

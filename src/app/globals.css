@@ -765,3 +765,17 @@ html.theme-noir body {
     animation: none;
   }
 }
+
+.day-split{display:flex;flex:1;min-height:0}
+.day-map{order:2;width:48%;background:var(--surface-2)}
+.day-marker{color:white;background:#a44826;border:2px solid white;box-shadow:0 2px 8px #0004;border-radius:50%;width:34px;height:34px;cursor:pointer}
+.plan-tools{display:grid;gap:9px;font-size:14px;background:var(--surface);padding:14px;border-radius:16px;margin-bottom:16px;border:1px solid var(--border)}
+.trip-status{background:#174e44;color:white;padding:20px 24px;border-radius:20px;margin:16px 20px 0;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.trip-status h3{font:24px Georgia;color:white;margin-bottom:6px}
+.trip-status button,.trip-status select{font-size:13px;background:#fff;color:#174e44;padding:10px 14px;border-radius:22px;cursor:pointer}
+.trip-status p{font-size:14px;color:#d8ede4}
+@media(max-width:760px){.day-split{flex-direction:column}.day-map{order:0;width:100%;height:24vh;resize:vertical;overflow:hidden;max-height:45vh;min-height:100px}.trip-status{gap:8px;padding:16px}.trip-status button,.trip-status select{padding:8px 10px}}
+
+@media(max-width:480px){.trip-tab{flex-direction:column;gap:0!important;font-size:12px!important}}
+
+.day-marker:focus{background:#075548;outline:4px solid #fff;z-index:4}

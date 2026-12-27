@@ -1,4 +1,5 @@
 "use client";
+import {loadTripSnapshot, saveTripSnapshot} from "@/lib/tripSnapshot";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Expense, SavedPlace, Trip, TripMember } from "@/lib/types";
@@ -63,6 +64,7 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
       .eq("trip_id", trip.id)
       .order("spent_on", { ascending: false })
       .order("created_at", { ascending: false });
+    if(data)saveTripSnapshot(trip.id,{expenses:data});else if(!navigator.onLine)return loadTripSnapshot(trip.id)?.expenses??null;
     return error ? null : ((data ?? []) as Expense[]);
   }, [supabase, trip.id]);
 
@@ -265,7 +267,7 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
                               whiteSpace: "nowrap",
                             }}
                           >
-                            {e.is_settlement ? `${nameOf(e.paid_by)} paid ${nameOf(settledTo)}` : e.description}
+                            {e.is_settlement ? `${nameOf(e.paid_by)} paid ${nameOf(settledTo)}` : e.description}{e.original_currency&&<small style={{display:"block"}}>{e.original_amount} {e.original_currency} × {e.conversion_rate}</small>}
                           </p>
                           <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
                             {e.is_settlement
