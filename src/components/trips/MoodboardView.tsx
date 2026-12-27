@@ -1,6 +1,10 @@
 "use client";
+import { yes } from "@/lib/plan";
+import { useItineraryItems } from "@/lib/useItineraryItems";
+import { tripTotalDays, addPlaceToDay } from "@/lib/itinerary";
 
-import { useState, useSyncExternalStore } from "react";
+import { formatMoney } from "@/lib/settle";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import type { Trip, SavedPlace, Category } from "@/lib/types";
 import PlaceCard from "./PlaceCard";
@@ -8,6 +12,9 @@ import AddPlaceModal from "./AddPlaceModal";
 import { useOnlineStatus } from "@/components/layout/OfflineBanner";
 
 interface Props {
+  alerts: React.ReactNode;
+  syncTick: number;
+  onPlan: () => void;
   trip: Trip;
   places: SavedPlace[];
   currentUserId: string;
@@ -31,6 +38,9 @@ const CATEGORIES: { value: Filter; label: string }[] = [
 const noopSubscribe = () => () => {};
 
 export default function MoodboardView({
+  alerts,
+  syncTick,
+  onPlan,
   trip,
   places,
   currentUserId,
@@ -44,7 +54,11 @@ export default function MoodboardView({
   const [sharedUrl, setSharedUrl] = useState(() => searchParams.get("share"));
   const [showAdd, setShowAdd] = useState(() => !!searchParams.get("share"));
   // AddPlaceModal portals into document.body, so it can't render during SSR.
-  const hydrated = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  const hydrated = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
   const online = useOnlineStatus();
 
   function closeAdd() {
@@ -58,22 +72,90 @@ export default function MoodboardView({
     }
   }
 
+  const { items, supabase, reload } = useItineraryItems(trip.id, syncTick);
+  const [summary, setSummary] = useState("");
+  useEffect(() => {
+    let ignore = false;
+    if (online)
+      Promise.all([
+        supabase.from("checklist_items").select("done").eq("trip_id", trip.id),
+        supabase.from("expenses").select("amount_cents").eq("trip_id", trip.id).eq("is_settlement", false),
+      ]).then(([checks, costs]) => {
+        if (!ignore)
+          setSummary(
+            [
+              checks.data && checks.data.length ? "Tasks left: " + checks.data.filter((x) => !x.done).length : "",
+              costs.data?.length
+                ? formatMoney(
+                    costs.data.reduce((sum, row) => sum + row.amount_cents, 0),
+                    trip.currency ?? "USD",
+                  ) + " spent"
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          );
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [trip.id, trip.currency, supabase, syncTick, online]);
+  const [sort, setSort] = useState("All votes");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const scheduled = (p: SavedPlace) => items.some((i) => i.place_id === p.id);
+  const waiting = (p: SavedPlace) => !p.votes?.some((v) => v.user_id === currentUserId);
+  const matches = places.filter((p) =>
+    sort === "Everyone agrees"
+      ? yes(p) === memberCount
+      : sort === "My vote needed"
+        ? waiting(p)
+        : sort === "Unscheduled"
+          ? !scheduled(p)
+          : sort === "Undecided"
+            ? yes(p) <= memberCount / 2 && (p.votes?.length ?? 0) - yes(p) <= memberCount / 2
+            : true,
+  );
+  if (sort === "Most voted") matches.sort((a, b) => yes(b) - yes(a));
   const filtered =
     filter === "all"
-      ? places
+      ? matches
       : filter === "needed"
-        ? places.filter((p) => p.booking_status === "needed")
-        : places.filter((p) => p.category === filter);
+        ? matches.filter((p) => p.booking_status === "needed")
+        : matches.filter((p) => p.category === filter);
 
   return (
     <div
       style={{
-        height: "calc(100dvh - 160px)",
+        height: "100%",
+        minHeight: 0,
         overflowY: "auto",
         paddingBottom: "calc(var(--tab-height) + 80px)",
       }}
     >
-      {/* Filter pills */}
+      <div className="trip-status">
+        <div style={{ flex: "1 1 290px" }}>
+          <h3>Trip progress</h3>
+          <p>
+            {places.filter(waiting).length} awaiting your vote ·{" "}
+            {places.filter((p) => p.booking_status === "needed").length} need booking ·{" "}
+            {places.filter(scheduled).length}/{places.length} planned
+          </p>
+          {online && summary && <p>{summary}</p>}
+        </div>
+        <select aria-label="Group decisions" value={sort} onChange={(e) => setSort(e.target.value)}>
+          {["All votes", "Most voted", "Everyone agrees", "My vote needed", "Undecided", "Unscheduled"].map(
+            (v) => (
+              <option key={v}>{v}</option>
+            ),
+          )}
+        </select>
+        {alerts}
+        <button onClick={onPlan}>Plan days →</button>
+      </div>
+      <p role="status" style={{ textAlign: "center" }}>
+        {notice}
+      </p>
       <div
         style={{
           display: "flex",
@@ -117,15 +199,24 @@ export default function MoodboardView({
           }}
         >
           <p style={{ fontSize: "32px", marginBottom: "12px", opacity: 0.4 }}>◈</p>
-          <p style={{ fontFamily: "var(--font-serif)", fontSize: "18px", color: "var(--text)", marginBottom: "8px" }}>
-            Nothing saved yet
+          <p
+            style={{
+              fontFamily: "var(--font-serif)",
+              fontSize: "18px",
+              color: "var(--text)",
+              marginBottom: "8px",
+            }}
+          >
+            {places.length ? "No matches" : "Nothing saved yet"}
           </p>
           <p style={{ fontSize: "14px" }}>
-            {filter === "all"
-              ? "Add the first place to get started."
-              : filter === "needed"
-                ? "Nothing needs booking."
-                : `No ${filter} spots saved yet.`}
+            {places.length
+              ? "Try another filter."
+              : filter === "all"
+                ? "Add the first place to get started."
+                : filter === "needed"
+                  ? "Nothing needs booking."
+                  : `No ${filter} spots saved yet.`}
           </p>
         </div>
       ) : (
@@ -138,17 +229,52 @@ export default function MoodboardView({
           }}
         >
           {filtered.map((place, i) => (
-            <div
-              key={place.id}
-              className="animate-fade-up"
-              style={{ animationDelay: `${i * 40}ms` }}
-            >
+            <div key={place.id} className="animate-fade-up" style={{ animationDelay: `${i * 40}ms` }}>
               <PlaceCard
                 place={place}
                 currentUserId={currentUserId}
                 memberCount={memberCount}
                 onVoteChanged={onVoteChanged}
               />
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: 10,
+                  fontSize: 13,
+                }}
+              >
+                <span>
+                  {place.votes?.length ?? 0}/{memberCount} voted
+                </span>
+                <select
+                  className="btn btn-ghost btn-sm"
+                  aria-label={"Schedule " + place.title}
+                  disabled={!online || busy}
+                  value=""
+                  onChange={async (e) => {
+                    const day = Number(e.target.value);
+                    if (!day) return;
+                    setBusy(true);
+                    const added = await addPlaceToDay(supabase, trip.id, place.id, day, items);
+                    if (added) await reload();
+                    setNotice(added ? place.title + " added to day " + day : "Could not schedule this place.");
+                    setBusy(false);
+                  }}
+                >
+                  <option value="">{scheduled(place) ? "Scheduled ✓" : "+ Add to day"}</option>
+                  {Array.from({ length: tripTotalDays(trip) }, (_, i) => (
+                    <option
+                      key={i}
+                      value={i + 1}
+                      disabled={items.some((x) => x.place_id === place.id && x.day_index === i + 1)}
+                    >
+                      Day {i + 1}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           ))}
         </div>

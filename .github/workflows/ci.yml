@@ -25,6 +25,12 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Database and planning regression tests
+        run: npm test
+
+      - name: Desktop and mobile Chrome smoke tests
+        run: npm run test:browser
+
       # `next build` also runs the TypeScript check. No secrets needed: the
       # Supabase clients fall back to placeholder values at build time.
       - name: Build

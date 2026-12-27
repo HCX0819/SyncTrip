@@ -1,0 +1,253 @@
+.welcome {
+  background: #faf9f3;
+  color: #163e36;
+  font:
+    16px Arial,
+    sans-serif;
+  min-height: 100vh;
+  padding-inline: 6vw;
+}
+body:has(.welcome) {
+  height: auto;
+}
+.welcome > section,
+.welcome > header,
+.welcome > footer {
+  max-width: 1190px;
+  margin-inline: auto;
+}
+.welcome :where(header, nav, strong, a, small, .actions, .pick, article, .go) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.welcome header {
+  height: 94px;
+  justify-content: space-between;
+}
+.welcome strong {
+  font: bold 28px Georgia;
+  letter-spacing: -1px;
+}
+.welcome nav,
+.welcome .actions {
+  gap: 32px;
+}
+.welcome a,
+.welcome button {
+  font: 600 15px Arial;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.welcome .outline,
+.welcome .go {
+  border: 1px solid;
+  border-radius: 40px;
+  padding: 12px 21px;
+}
+.welcome .go {
+  background: #155444;
+  color: white;
+  border: 0;
+  padding: 18px 26px;
+}
+.welcome :is(a, button):hover {
+  opacity: 0.78;
+}
+.welcome .hero {
+  display: grid;
+  grid-template-columns: 1.14fr 1fr;
+  align-items: center;
+  gap: 5%;
+  padding: 44px 0 84px;
+}
+.welcome small {
+  font: bold 11px Arial;
+  letter-spacing: 1.8px;
+}
+.welcome small span {
+  background: #e47749;
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+}
+.welcome h1,
+.welcome h2 {
+  font:
+    500 clamp(48px, 6vw, 84px)/1.07 var(--font-playfair),
+    Georgia;
+  letter-spacing: -0.055em;
+  margin: 24px 0;
+}
+.welcome em {
+  color: #bf512a;
+}
+.welcome p {
+  line-height: 1.65;
+  color: #50635e;
+  font-size: 18px;
+  max-width: 440px;
+  margin: 0 0 32px;
+}
+.welcome .postcard {
+  height: clamp(430px, 38vw, 535px);
+  border-radius: 32px;
+  background:
+    linear-gradient(transparent 48%, #071e1ae0),
+    url(/travel/0.jpg) center 48% / cover;
+  position: relative;
+  color: white;
+}
+.welcome .caption {
+  position: absolute;
+  bottom: 36px;
+  left: 34px;
+}
+.welcome h2 {
+  font-size: 42px;
+  margin: 10px 0;
+}
+.welcome .pick {
+  position: absolute;
+  right: -5%;
+  top: 10%;
+  color: #153e36;
+  background: white;
+  border-radius: 18px;
+  padding: 12px 20px 12px 12px;
+  box-shadow: 0 12px 40px #102c2530;
+}
+.welcome .pick div:first-child {
+  width: 70px;
+  height: 76px;
+  border-radius: 10px;
+  background: url(/travel/1.jpg) center/cover;
+}
+.welcome .pick small {
+  font-size: 9px;
+}
+.welcome .pick b {
+  display: block;
+  margin: 6px 0;
+}
+.welcome .pick span {
+  color: #bd4924;
+  font-size: 13px;
+}
+.welcome #steps,
+.welcome .sample {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+.welcome #steps {
+  border-block: 1px solid #d3dcd4;
+  padding: 36px 0;
+}
+.welcome article svg {
+  background: #e4ede2;
+  padding: 13px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  flex: none;
+}
+.welcome article p {
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+.welcome #demo,
+.welcome #faq {
+  padding: 76px 0 32px;
+}
+.welcome .sample button {
+  background: white;
+  border: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  text-align: left;
+  padding-bottom: 20px;
+}
+.welcome .sample span {
+  display: block;
+  height: 190px;
+  background-size: cover;
+  background-position: center;
+  margin-bottom: 20px;
+}
+.welcome .sample b {
+  margin: 0 6%;
+}
+.welcome .sample svg {
+  display: inline;
+  color: #bf512a;
+}
+.welcome #demo .go {
+  margin-top: 26px;
+}
+.welcome details,
+.welcome footer {
+  border-top: 1px solid #ccd6cf;
+  padding: 20px 0;
+  line-height: 2;
+}
+.welcome summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.welcome footer a {
+  display: inline;
+}
+@media (max-width: 800px) {
+  .welcome header nav {
+    display: none;
+  }
+  .welcome header {
+    height: 76px;
+  }
+  .welcome .hero,
+  .welcome #steps,
+  .welcome .sample {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .welcome .hero {
+    padding: 36px 0;
+  }
+  .welcome h1 {
+    font-size: 11.7vw;
+  }
+  .welcome .postcard {
+    height: 360px;
+  }
+  .welcome .actions {
+    gap: 16px;
+  }
+  .welcome .go {
+    padding: 14px 13px;
+  }
+  .welcome .actions {
+    flex-wrap: wrap;
+  }
+  .welcome a,
+  .welcome button {
+    font-size: 14px;
+  }
+  .welcome p {
+    font-size: 16px;
+  }
+  .welcome .pick {
+    right: -3%;
+  }
+  .welcome h2 {
+    font-size: 34px;
+  }
+}
+
+.welcome .caption h2 {
+  color: white;
+}
+.welcome h1 {
+  color: #163e36;
+}

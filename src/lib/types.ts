@@ -16,6 +16,7 @@ export interface Trip {
   invite_token?: string;
   is_public_template?: boolean;
   travel_mode?: TravelMode;
+  budget_cents?:number|null;
   currency?: string;
 }
 
@@ -173,6 +174,7 @@ export interface ExpenseShare {
 }
 
 export interface Expense {
+  original_currency?:string|null; original_amount?:number|null; conversion_rate?:number|null;
   id: string;
   trip_id: string;
   description: string;

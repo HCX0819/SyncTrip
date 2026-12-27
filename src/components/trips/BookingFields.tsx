@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { BookingStatus } from "@/lib/types";
 
 // Booking status, confirmation number and closed weekdays, shared by the
@@ -51,6 +52,7 @@ function pillStyle(active: boolean) {
 }
 
 export default function BookingFields({ idPrefix, value, onChange }: Props) {
+  const [candidate, setCandidate] = useState<string | null>(null);
   function toggleDay(day: number) {
     const has = value.closed_days.includes(day);
     onChange({
@@ -62,6 +64,34 @@ export default function BookingFields({ idPrefix, value, onChange }: Props) {
 
   return (
     <>
+      <details style={{ marginBottom: 14 }}>
+        <summary style={{ cursor: "pointer" }}>Import a booking confirmation</summary>
+        <p>Paste email text to find a reference on this device. Verify it before saving.</p>
+        <textarea
+          className="input"
+          aria-label="Confirmation text"
+          maxLength={30000}
+          onChange={(e) => {
+            const match = e.target.value.match(
+              /(?:confirmation|reservation|booking|pnr)(?:\s+(?:number|code|id|reference|ref))?[ \t]*[:#-]?[ \t]*([a-z0-9-]{5,24})\b/i,
+            );
+            setCandidate(match && /\d/.test(match[1]) ? match[1] : "");
+          }}
+        />
+        {candidate === "" && <p>No reference found. Enter it manually below.</p>}
+        {candidate && (
+          <button
+            className="btn btn-ghost btn-sm"
+            type="button"
+            onClick={() => {
+              onChange({ booking_ref: candidate, booking_status: "booked" });
+              setCandidate(null);
+            }}
+          >
+            Confirm booking · {candidate}
+          </button>
+        )}
+      </details>
       <div>
         <label style={labelStyle}>BOOKING</label>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>

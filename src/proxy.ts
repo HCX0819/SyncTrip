@@ -32,7 +32,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Public routes — allow unauthenticated
-  const publicRoutes = ["/login", "/auth/callback", "/join", "/privacy", "/terms", "/~offline"];
+  const publicRoutes = ["/login", "/auth/callback", "/join", "/privacy", "/terms", "/~offline", "/alerts.js"];
   const isPublic =
     publicRoutes.some((r) => pathname.startsWith(r)) ||
     pathname.startsWith("/_next") ||

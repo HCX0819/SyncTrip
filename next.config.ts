@@ -4,6 +4,11 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   turbopack: {},
+  webpack(config, { dev }) {
+    // Reusing a persisted production cache can break service worker generation.
+    if (!dev) config.cache = { type: "memory" };
+    return config;
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "**.supabase.co" },
@@ -18,6 +23,7 @@ export default withSentryConfig(
     dest: "public",
     disable: process.env.NODE_ENV === "development",
     register: true,
+    workboxOptions: { importScripts: ["/alerts.js"] },
     fallbacks: { document: "/~offline" },
   })(nextConfig),
   {

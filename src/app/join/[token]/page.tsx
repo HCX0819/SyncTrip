@@ -16,7 +16,7 @@ export default function JoinTripPage() {
   const token = params.token as string;
   const router = useRouter();
 
-  const [trip, setTrip] = useState<InvitePreview | null>(null);
+  const [guest,setGuest]=useState(false); const [trip, setTrip] = useState<InvitePreview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -30,14 +30,9 @@ export default function JoinTripPage() {
         data: { user },
       } = await supabase.auth.getUser();
 
-      if (!user) {
-        // Redirect to login with return path
-        router.push(`/login?next=/join/${token}`);
-        return;
-      }
-
-      // Trips aren't readable before joining, so preview via the invite token
-      const { data, error: previewErr } = await supabase.rpc("get_trip_invite_preview", {
+      setGuest(!user);
+ // Trips aren't readable before joining, so preview via the invite token
+      const { data, error: previewErr } = await supabase.rpc(user?"get_trip_invite_preview":"preview_invitation", {
         p_token: token,
       });
       const preview = (data as InvitePreview[] | null)?.[0];
@@ -61,7 +56,7 @@ export default function JoinTripPage() {
     if (token) {
       checkTripAndUser();
     }
-  }, [token, router]);
+  }, [token, router, supabase]);
 
   async function handleJoin() {
     startTransition(async () => {
@@ -173,10 +168,10 @@ export default function JoinTripPage() {
         <button
           id="accept-invite-btn"
           className="btn btn-primary btn-full"
-          onClick={handleJoin}
+          onClick={guest?()=>router.push("/login?next=/join/"+encodeURIComponent(token)):handleJoin}
           disabled={isPending}
         >
-          {isPending ? "Joining Trip…" : "Accept & Join Trip →"}
+          {guest?"Sign in to join":isPending ? "Joining Trip…" : "Accept & Join Trip →"}
         </button>
       </div>
     </main>

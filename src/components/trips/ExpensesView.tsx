@@ -1,4 +1,6 @@
 "use client";
+import Budget from "./Budget";
+import { loadTripSnapshot, saveTripSnapshot } from "@/lib/tripSnapshot";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Expense, SavedPlace, Trip, TripMember } from "@/lib/types";
@@ -63,6 +65,8 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
       .eq("trip_id", trip.id)
       .order("spent_on", { ascending: false })
       .order("created_at", { ascending: false });
+    if (data) saveTripSnapshot(trip.id, { expenses: data });
+    else if (!navigator.onLine) return loadTripSnapshot(trip.id)?.expenses ?? null;
     return error ? null : ((data ?? []) as Expense[]);
   }, [supabase, trip.id]);
 
@@ -96,10 +100,9 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
   const balances = computeBalances(expenses, shares);
   const transfers = settleUp(balances);
   const spending = expenses.filter((e) => !e.is_settlement);
-  const tripTotal = spending.reduce((sum, e) => sum + e.amount_cents, 0);
   const myShare = spending.reduce(
     (sum, e) => sum + (e.expense_shares?.find((s) => s.user_id === currentUserId)?.amount_cents ?? 0),
-    0
+    0,
   );
   const myBalance = balances[currentUserId] ?? 0;
 
@@ -153,10 +156,10 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
   return (
     <div style={{ flex: 1, overflowY: "auto", padding: "20px 20px 100px" }}>
       <div style={{ maxWidth: 600, margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
+        {!loading && (!error || expenses.length > 0) && <Budget trip={trip} spending={spending} owner={isOwner} />}
         {/* Totals */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "8px" }}>
           {[
-            { label: "Trip total", value: money(tripTotal), color: "var(--text)" },
             { label: "Your share", value: money(myShare), color: "var(--text)" },
             {
               label: myBalance > 0 ? "You're owed" : myBalance < 0 ? "You owe" : "Balance",
@@ -166,16 +169,14 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
           ].map((t) => (
             <div key={t.label} style={{ ...cardStyle, padding: "12px" }}>
               <p style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "4px" }}>{t.label}</p>
-              <p style={{ fontSize: "16px", fontWeight: 600, color: t.color, wordBreak: "break-word" }}>{t.value}</p>
+              <p style={{ fontSize: "16px", fontWeight: 600, color: t.color, wordBreak: "break-word" }}>
+                {t.value}
+              </p>
             </div>
           ))}
         </div>
 
-        <button
-          id="add-expense-btn"
-          className="btn btn-primary btn-full"
-          onClick={() => setEditing(null)}
-        >
+        <button id="add-expense-btn" className="btn btn-primary btn-full" onClick={() => setEditing(null)}>
           + Add expense
         </button>
 
@@ -202,7 +203,10 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
                   >
                     <p style={{ flex: 1, fontSize: "14px", color: "var(--text)" }}>
                       <strong style={{ fontWeight: involvesMe ? 600 : 500 }}>{nameOf(t.from)}</strong>
-                      <span style={{ color: "var(--text-muted)" }}> {t.from === currentUserId ? "owe" : "owes"} </span>
+                      <span style={{ color: "var(--text-muted)" }}>
+                        {" "}
+                        {t.from === currentUserId ? "owe" : "owes"}{" "}
+                      </span>
                       <strong style={{ fontWeight: involvesMe ? 600 : 500 }}>{nameOf(t.to)}</strong>
                       <br />
                       <span style={{ fontSize: "15px", fontWeight: 600 }}>{money(t.amount_cents)}</span>
@@ -235,13 +239,15 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
             {groups.map((g) => (
               <div key={g.date}>
                 <p style={sectionTitleStyle}>
-                  {(formatTripDate(g.date, { weekday: "short", month: "short", day: "numeric" }) ?? g.date).toUpperCase()}
+                  {(
+                    formatTripDate(g.date, { weekday: "short", month: "short", day: "numeric" }) ?? g.date
+                  ).toUpperCase()}
                 </p>
                 <div style={{ ...cardStyle, padding: "4px 16px" }}>
                   {g.items.map((e, i) => {
                     const canEdit = e.created_by === currentUserId || isOwner;
                     const mine = e.expense_shares?.find((s) => s.user_id === currentUserId)?.amount_cents ?? 0;
-                    const settledTo = e.is_settlement ? e.expense_shares?.[0]?.user_id ?? null : null;
+                    const settledTo = e.is_settlement ? (e.expense_shares?.[0]?.user_id ?? null) : null;
                     const place = e.place_id ? places.find((p) => p.id === e.place_id) : null;
                     return (
                       <div
@@ -266,6 +272,11 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
                             }}
                           >
                             {e.is_settlement ? `${nameOf(e.paid_by)} paid ${nameOf(settledTo)}` : e.description}
+                            {e.original_currency && (
+                              <small style={{ display: "block" }}>
+                                {e.original_amount} {e.original_currency} × {e.conversion_rate}
+                              </small>
+                            )}
                           </p>
                           <p style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "2px" }}>
                             {e.is_settlement
@@ -285,7 +296,14 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
                                 type="button"
                                 onClick={() => setEditing(e)}
                                 disabled={busyKey !== null}
-                                style={{ background: "none", border: "none", padding: 0, fontSize: "12px", color: "var(--blue)", cursor: "pointer" }}
+                                style={{
+                                  background: "none",
+                                  border: "none",
+                                  padding: 0,
+                                  fontSize: "12px",
+                                  color: "var(--blue)",
+                                  cursor: "pointer",
+                                }}
                               >
                                 Edit
                               </button>
@@ -293,7 +311,14 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
                                 type="button"
                                 onClick={() => handleDelete(e)}
                                 disabled={busyKey !== null}
-                                style={{ background: "none", border: "none", padding: 0, fontSize: "12px", color: "var(--red)", cursor: "pointer" }}
+                                style={{
+                                  background: "none",
+                                  border: "none",
+                                  padding: 0,
+                                  fontSize: "12px",
+                                  color: "var(--red)",
+                                  cursor: "pointer",
+                                }}
                               >
                                 {busyKey === e.id ? "Deleting…" : "Delete"}
                               </button>

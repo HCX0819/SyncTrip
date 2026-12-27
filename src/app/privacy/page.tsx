@@ -75,7 +75,10 @@ export default function PrivacyPage() {
             provider to find matching places.
           </li>
           <li style={li}>
-            <strong>Technical data</strong> — authentication cookies needed to keep you signed in, and
+            <strong>Trip sharing and offline access</strong> — invite links reveal the trip name and destination. This browser can store copies of trip details, booking references, lists and expenses for offline use. Signing out through your profile clears these copies.
+          </li>
+          <li style={li}>If you enable alerts, we store your browser push subscription. Rate lookups send the currency pair to Frankfurter. Pasted confirmation text is processed locally. Only the reference and booking details you save are shared.</li>
+          <li style={li}><strong>Technical data</strong> — authentication cookies needed to keep you signed in, and
             standard server logs (such as IP address, browser type and timestamps) kept by our hosting
             providers. If the app crashes, an error report (stack trace, browser and device type, the page you
             were on) may be sent to our error-monitoring provider. We configure it not to collect personal
