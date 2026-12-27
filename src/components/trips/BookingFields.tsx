@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { BookingStatus } from "@/lib/types";
 
 // Booking status, confirmation number and closed weekdays, shared by the
@@ -51,6 +52,7 @@ function pillStyle(active: boolean) {
 }
 
 export default function BookingFields({ idPrefix, value, onChange }: Props) {
+  const [candidate, setCandidate] = useState<string | null>(null);
   function toggleDay(day: number) {
     const has = value.closed_days.includes(day);
     onChange({
@@ -73,9 +75,22 @@ export default function BookingFields({ idPrefix, value, onChange }: Props) {
             const match = e.target.value.match(
               /(?:confirmation|reservation|booking|pnr)(?:\s+(?:number|code|id|reference|ref))?[ \t]*[:#-]?[ \t]*([a-z0-9-]{5,24})\b/i,
             );
-            if (match && /\d/.test(match[1])) onChange({ booking_ref: match[1], booking_status: "booked" });
+            setCandidate(match && /\d/.test(match[1]) ? match[1] : "");
           }}
         />
+        {candidate === "" && <p>No reference found. Enter it manually below.</p>}
+        {candidate && (
+          <button
+            className="btn btn-ghost btn-sm"
+            type="button"
+            onClick={() => {
+              onChange({ booking_ref: candidate, booking_status: "booked" });
+              setCandidate(null);
+            }}
+          >
+            Confirm booking · {candidate}
+          </button>
+        )}
       </details>
       <div>
         <label style={labelStyle}>BOOKING</label>

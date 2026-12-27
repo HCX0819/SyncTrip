@@ -1,4 +1,6 @@
 "use client";
+import Today from "./Today";
+import { shorterRoute } from "@/lib/shorterRoute";
 import DayMap from "./DayMap";
 import { suggest } from "@/lib/plan";
 
@@ -38,7 +40,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import type { Trip, SavedPlace, ItineraryItem } from "@/lib/types";
 import { createClient } from "@/lib/supabase/client";
-import { tripDayDate } from "@/lib/dates";
+import { tripDayDate, tripStatus } from "@/lib/dates";
 import {
   ITINERARY_SELECT,
   addPlaceToDay,
@@ -61,6 +63,7 @@ import ItemTimePicker from "./ItemTimePicker";
 import DayWeather from "./DayWeather";
 
 interface Props {
+  onExpenses: () => void;
   trip: Trip;
   places: SavedPlace[];
   onUpdate: () => void;
@@ -89,10 +92,12 @@ function closedWarning(place: SavedPlace, date: Date | null): string | null {
   return `⚠ Closed on ${date.toLocaleDateString("en-US", { weekday: "long" })}s`;
 }
 
-export default function ItineraryView({ trip, places, onUpdate, syncTick }: Props) {
+export default function ItineraryView({ onExpenses, trip, places, onUpdate, syncTick }: Props) {
   const [items, setItems] = useState<ItineraryItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeDay, setActiveDay] = useState(1);
+  const status = tripStatus(trip.start_date, trip.end_date);
+  const today = status.kind === "ongoing" ? status.day : null;
+  const [activeDay, setActiveDay] = useState(today ?? 1);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -192,6 +197,7 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
     const p = placeFor(item);
     return p && p.latitude != null && p.longitude != null ? [p.longitude, p.latitude] : null;
   });
+  const shorter = shorterRoute(currentDayItems, currentDayPoints);
   const route = useRouteLegs(trip.id, travelMode, currentDayPoints);
   const dayLoad = computeDayLoad(
     currentDayItems.map((item) => ({ ...item, category: placeFor(item)!.category })),
@@ -210,7 +216,7 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
   const dayLabel = (day: number) => tripDayLabel(trip.start_date, day);
   const dayOptions = Array.from({ length: totalDays }, (_, i) => ({
     day: i + 1,
-    label: dayLabel(i + 1),
+    label: today === i + 1 ? "Today · " + dayLabel(i + 1) : dayLabel(i + 1),
   }));
 
   // Applies `next` locally, persists the order of `day` via RPC, and restores
@@ -318,15 +324,33 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
   }
 
   const [preview, setPreview] = useState(false);
-  const draft = preview ? suggest(trip, places, items) : [];
+  const [pace, setPace] = useState<"relaxed" | "balanced" | "busy">("balanced");
+  const draft = preview ? suggest({ ...trip, travel_mode: travelMode }, places, items, pace) : [];
   function applyPlan() {
     startTransition(async () => {
-      const { data, error } = await supabase.from("itinerary_items").insert(draft).select(ITINERARY_SELECT);
+      const { data, error } = await supabase.rpc("apply_trip_plan", {
+        p_trip: trip.id,
+        p_expected: items.map(({ id, place_id, day_index, sort_order, start_time, end_time }) => ({
+          id,
+          place_id,
+          day_index,
+          sort_order,
+          start_time,
+          end_time,
+        })),
+        p_rows: draft,
+      });
       if (error || !data) {
-        setError("Could not save the plan. Refresh and try again.");
+        setError(
+          error?.code === "40001"
+            ? "Someone updated this itinerary. Review the latest stops and try again."
+            : "Could not save the plan. Refresh and try again.",
+        );
+        setPreview(false);
+        await syncFromServer();
         return;
       }
-      setItems((prev) => [...prev, ...data]);
+      await syncFromServer();
       setPreview(false);
       onUpdate();
     });
@@ -465,6 +489,44 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
               </div>
             )}
 
+            {!loading && today === currentDay && (
+              <Today
+                day={currentDay}
+                onExpenses={onExpenses}
+                stops={currentDayItems.map((item) => ({ item, place: placeFor(item)! }))}
+              />
+            )}
+            {!loading && !readOnly && shorter && (
+              <details className="plan-tools">
+                <summary>Shorter route · save about {shorter.meters} m</summary>
+                <p>Straight-line estimate. Start, end and timed stops stay fixed.</p>
+                <ol>
+                  {shorter.items.map((x, i) => (
+                    <li key={x.id}>
+                      {i + 1}. {placeFor(x)?.title}
+                    </li>
+                  ))}
+                </ol>
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={isPending}
+                  onClick={() => {
+                    const ids = shorter.items.map((x) => x.id);
+                    startTransition(async () => {
+                      await persistDay(
+                        items.map((x) =>
+                          x.day_index === currentDay ? { ...x, sort_order: ids.indexOf(x.id) + 1 } : x,
+                        ),
+                        currentDay,
+                        ids,
+                      );
+                    });
+                  }}
+                >
+                  Use this order
+                </button>
+              </details>
+            )}
             {!loading && !readOnly && (
               <div className="plan-tools">
                 <button className="btn btn-ghost btn-sm" onClick={() => setPreview(!preview)}>
@@ -476,6 +538,14 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
                       Based on votes, nearby stops and closed days. Existing stops stay in place. Check times
                       before traveling.
                     </p>
+                    <label>
+                      Daily pace{" "}
+                      <select value={pace} onChange={(e) => setPace(e.target.value as typeof pace)}>
+                        <option value="relaxed">Relaxed · up to 4 stops</option>
+                        <option value="balanced">Balanced · up to 6 stops</option>
+                        <option value="busy">Busy · up to 8 stops</option>
+                      </select>
+                    </label>
                     {draft.map((x) => (
                       <div key={x.place_id}>
                         <b>
@@ -486,7 +556,7 @@ export default function ItineraryView({ trip, places, onUpdate, syncTick }: Prop
                     ))}
                     {draft.length ? (
                       <button className="btn btn-primary btn-sm" disabled={isPending} onClick={applyPlan}>
-                        Add {draft.length} stops
+                        Add {draft.length} {draft.length === 1 ? "stop" : "stops"}
                       </button>
                     ) : (
                       "No eligible stops left."

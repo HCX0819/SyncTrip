@@ -20,3 +20,11 @@ Apply supabase/migrations/015_trip_planning.sql after migration 014 in staging b
 
 Screenshots in screenshots/ use a synthetic Kyoto trip. Home and demo screenshots use public UI. Trip screenshots use browser fixtures for Supabase responses.
 
+
+## Live planning, dashboard and budgets
+
+Apply migration 016 after 015 before shipping the updated itinerary and budget controls. The migration adds trip_activity to the supabase_realtime publication if the publication is present. Enable Realtime for this table in Supabase if the publication was unavailable during migration. Trip activity inserts trigger refreshes for connected members. Other changes still use focus and 30-second refreshes.
+
+In staging, open one trip in two separate browser profiles. Vote from one, then check the other updates. Preview the same itinerary on both devices and save once. A stale proposal must be rejected. Change a group budget as owner and confirm a member cannot change it. The Today view follows the device calendar. Shorter routes use straight-line distances and preserve the first and last stops and timed entries.
+
+Run npm test for local PostgreSQL and planner tests. Run npm run test:browser with Chrome installed and ports 3198 and 3199 free. The browser test starts its own development server using local sample data. Set CAPTURE=1 to regenerate screenshots/phase2.

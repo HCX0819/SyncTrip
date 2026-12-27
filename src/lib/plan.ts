@@ -1,11 +1,17 @@
 ﻿import type { Trip, SavedPlace, ItineraryItem } from "./types";
 import { tripDayDate } from "./dates";
 import { tripTotalDays } from "./itinerary";
-export const yes = (p: SavedPlace) => p.votes?.filter((v) => v.value === "yaay").length ?? 0;
 import { estimateLeg, parseTimeOfDay } from "./travel";
+export const yes = (p: SavedPlace) => p.votes?.filter((v) => v.value === "yaay").length ?? 0;
 const clock = (mins: number) =>
   String(Math.floor(mins / 60)).padStart(2, "0") + ":" + String(mins % 60).padStart(2, "0");
-export function suggest(trip: Trip, places: SavedPlace[], items: ItineraryItem[]) {
+export function suggest(
+  trip: Trip,
+  places: SavedPlace[],
+  items: ItineraryItem[],
+  pace: "relaxed" | "balanced" | "busy" = "balanced",
+) {
+  const [limit, visitMinutes] = { relaxed: [4, 120], balanced: [6, 90], busy: [8, 60] }[pace];
   const days = Array.from({ length: tripTotalDays(trip) }, (_, i) => {
     const current = items.filter((x) => x.day_index === i + 1).sort((a, b) => a.sort_order - b.sort_order);
     const free = current.reduce(
@@ -30,9 +36,9 @@ export function suggest(trip: Trip, places: SavedPlace[], items: ItineraryItem[]
   for (const place of pending) {
     // Reserve meal windows and allow for travel in the selected mode.
     const meal = place.category === "eat",
-      duration = meal ? 60 : 90;
+      duration = meal ? 60 : visitMinutes;
     const candidates = days.flatMap((d) => {
-      if (d.count >= 6 || (d.date && place.closed_days?.includes(d.date.getDay()))) return [];
+      if (d.count >= limit || (d.date && place.closed_days?.includes(d.date.getDay()))) return [];
       const a = d.last;
       const travel = !a
         ? 0

@@ -779,3 +779,24 @@ html.theme-noir body {
 @media(max-width:480px){.trip-tab{flex-direction:column;gap:0!important;font-size:12px!important}}
 
 .day-marker:focus{background:#075548;outline:4px solid #fff;z-index:4}
+
+.journey-panel{display:grid;gap:14px;padding:22px;border-radius:22px;background:linear-gradient(125deg,#113f38,#215b50);color:white;margin-bottom:16px;overflow-wrap:anywhere}
+.journey-panel h2{font:500 26px/1.25 var(--font-serif);color:white}
+.journey-panel progress{width:100%;height:12px;accent-color:#f8bf85}
+.journey-panel .journey-line{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px}
+.journey-panel button,.journey-panel a{display:inline-block;border-radius:24px;color:#17463a;background:#fffaf1;font-size:13px;padding:9px 15px;cursor:pointer;width:fit-content;text-decoration:none}
+.journey-panel a:hover,.journey-panel button:hover{background:#ffdbb3}
+.journey-panel form{display:grid;gap:12px}
+.dashboard-lead{padding:clamp(22px,4vw,50px);margin-bottom:28px;align-items:center;grid-template-columns:1fr auto}
+.dashboard-lead h2{font-size:clamp(32px,4vw,52px);margin:8px 0}
+.dashboard-lead small{letter-spacing:.12em;color:#ffd49d}
+.journey-links{display:grid;gap:10px}
+@media(max-width:700px){.dashboard-lead{grid-template-columns:1fr}}
+
+.journey-panel progress::-webkit-progress-bar{background:#ffffff36;border-radius:10px}
+.journey-panel progress::-webkit-progress-value{background:#fdc997;border-radius:10px}
+.journey-panel progress{appearance:none;background:transparent}
+.journey-panel progress::-moz-progress-bar{background:#fdc997}
+.dashboard-lead{min-height:310px}
+.dashboard-lead p{margin-top:6px}
+.journey-links a:last-child{background:#ffcd9d}

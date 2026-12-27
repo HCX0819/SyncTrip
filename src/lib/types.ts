@@ -16,6 +16,7 @@ export interface Trip {
   invite_token?: string;
   is_public_template?: boolean;
   travel_mode?: TravelMode;
+  budget_cents?:number|null;
   currency?: string;
 }
 

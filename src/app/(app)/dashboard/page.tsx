@@ -27,7 +27,7 @@ async function getTrips(userId: string): Promise<UserTripMembership[]> {
   const { data } = await supabase
     .from("trip_members")
     .select(
-      "trip_id, role, trips(*, saved_places(count), trip_members(user_id, profile:profiles(display_name, avatar_url)))"
+      "trip_id, role, trips(*, saved_places(count), trip_members(user_id, profile:profiles(display_name, avatar_url)))",
     )
     .eq("user_id", userId)
     .order("joined_at", { ascending: false });
@@ -213,12 +213,25 @@ export default async function DashboardPage() {
   if (!user) redirect("/login");
 
   const memberships = await getTrips(user.id);
+  const sorted = sortTrips(memberships);
+  const lead = sorted.find((m) => m.status.kind !== "past");
+  const focus = lead?.trips;
+  const profile = focus?.trip_members.find((m) => m.user_id === user.id)?.profile;
+  const firstName = profile?.display_name?.trim().split(/\s+/)[0];
+  const [places, tasks] = focus
+    ? await Promise.all([
+        supabase.from("saved_places").select("booking_status,votes(user_id)").eq("trip_id", focus.id),
+        supabase
+          .from("checklist_items")
+          .select("id", { count: "exact", head: true })
+          .eq("trip_id", focus.id)
+          .eq("done", false)
+          .eq("assignee_id", user.id),
+      ])
+    : [];
 
   return (
-    <div
-      className="tab-content"
-      style={{ padding: "0 0 var(--tab-height)", minHeight: "100dvh" }}
-    >
+    <div className="tab-content" style={{ padding: "0 0 var(--tab-height)", minHeight: "100dvh" }}>
       {/* Header */}
       <header
         style={{
@@ -250,7 +263,7 @@ export default async function DashboardPage() {
             color: "var(--text)",
           }}
         >
-          Your Trips
+          {firstName ? "Welcome, " + firstName : "Your trips"}
         </h1>
         <Link
           id="templates-link"
@@ -263,6 +276,54 @@ export default async function DashboardPage() {
 
       {/* Content */}
       <div style={{ padding: "24px 20px" }}>
+        {lead && focus && (
+          <section
+            className="journey-panel dashboard-lead"
+            style={
+              focus.cover_url
+                ? {
+                    backgroundImage:
+                      "linear-gradient(90deg,rgba(7,34,33,.92),rgba(8,40,38,.44)),url(" +
+                      JSON.stringify(focus.cover_url) +
+                      ")",
+                    backgroundSize: "cover",
+                    backgroundPosition: "center",
+                  }
+                : undefined
+            }
+          >
+            <div>
+              <small>
+                {lead.status.kind === "ongoing"
+                  ? "ON YOUR TRIP · DAY " + lead.status.day
+                  : lead.status.kind === "upcoming"
+                    ? "NEXT TRIP · " + lead.status.daysUntil + " DAYS TO GO"
+                    : "IN PLANNING"}
+              </small>
+              <h2>{focus.name}</h2>
+              <p>
+                {focus.destination} · {focus.trip_members.length}{" "}
+                {focus.trip_members.length === 1 ? "traveler" : "travelers"}
+              </p>
+              <p>{formatDateRange(focus.start_date, focus.end_date)}</p>
+            </div>
+            <div className="journey-links">
+              {places?.data && (
+                <Link href={"/trips/" + focus.id + "?tab=moodboard"}>
+                  {places.data.filter((p) => !p.votes.some((v) => v.user_id === user.id)).length} awaiting your
+                  vote · {places.data.filter((p) => p.booking_status === "needed").length} to book
+                </Link>
+              )}
+              {tasks?.count != null && (
+                <Link href={"/trips/" + focus.id + "?tab=lists"}>{tasks.count} tasks assigned to you</Link>
+              )}
+              <Link href={"/trips/" + focus.id + "?tab=expenses"}>Check budget →</Link>
+              <Link href={"/trips/" + focus.id + "?tab=itinerary"}>
+                {lead.status.kind === "ongoing" ? "Open today’s plan" : "Continue planning"} →
+              </Link>
+            </div>
+          </section>
+        )}
         {memberships.length === 0 ? (
           <div
             className="animate-fade-up"
@@ -299,6 +360,9 @@ export default async function DashboardPage() {
           </div>
         ) : (
           <>
+            {sorted.length > (lead ? 1 : 0) && (
+              <h2 style={{ fontSize: 22, marginBottom: 16 }}>{lead ? "Other trips" : "Past trips"}</h2>
+            )}
             <div
               style={{
                 display: "grid",
@@ -306,23 +370,20 @@ export default async function DashboardPage() {
                 gap: "16px",
               }}
             >
-              {sortTrips(memberships).map((m) => (
-                <div key={m.trip_id} className="animate-fade-up">
-                  <TripCard trip={m.trips} role={m.role} status={m.status} />
-                </div>
-              ))}
+              {sorted
+                .filter((m) => m !== lead)
+                .map((m) => (
+                  <div key={m.trip_id} className="animate-fade-up">
+                    <TripCard trip={m.trips} role={m.role} status={m.status} />
+                  </div>
+                ))}
             </div>
           </>
         )}
       </div>
 
       {/* FAB — Google Maps style blue pill */}
-      <Link
-        id="create-trip-fab"
-        href="/trips/new"
-        className="fab-btn"
-        title="Create new trip"
-      >
+      <Link id="create-trip-fab" href="/trips/new" className="fab-btn" title="Create new trip">
         + New Trip
       </Link>
     </div>
