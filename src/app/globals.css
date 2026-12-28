@@ -800,3 +800,35 @@ html.theme-noir body {
 .dashboard-lead{min-height:310px}
 .dashboard-lead p{margin-top:6px}
 .journey-links a:last-child{background:#ffcd9d}
+
+.tool-scroll{overflow-y:auto;padding:20px 16px calc(var(--tab-height) + 38px)}
+.tools{max-width:1070px;margin:auto}
+.tools h1{font:500 30px var(--font-serif);letter-spacing:-.04em}
+.kit-columns{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin-top:18px}
+.kit-columns>div{min-width:0}
+.kit-card,.share-preview,.scan-box{display:grid;gap:14px;padding:22px;border:1px solid var(--border);border-radius:21px;background:var(--surface);margin-bottom:16px;font-size:14px;overflow-wrap:anywhere}
+.kit-card h2,.kit-download,.share-preview summary,.scan-box label{display:flex;gap:10px;align-items:center}
+.kit-card h2{font:500 22px var(--font-serif)}
+.kit-card svg,.scan-box svg,.share-preview svg{color:var(--accent);flex:none}
+.kit-card p,.scan-box small{font-size:13px;color:var(--text-muted);line-height:1.55}
+.kit-card p[role=alert],.scan-box p[role=alert]{color:#a03824}
+.kit-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.kit-row>*{min-width:0}
+.kit-row label{flex:1 1 126px;font-size:12px;color:var(--text-muted)}
+.kit-row input{margin-top:4px;width:100%}
+.kit-card form{align-items:end}
+.kit-card button,.kit-card summary,.share-preview summary,.upload-ticket,.scan-box label{cursor:pointer}
+.kit-card button:not(.btn),.kit-card select,.lang-choice{padding:9px 12px;border:1px solid var(--border);border-radius:14px;background:var(--surface);font:500 13px var(--font-sans);color:var(--text)}
+.kit-card button[aria-pressed=true]{background:#195345;color:white;border-color:#195345}
+.kit-card button:hover,.kit-card select:hover{border-color:var(--accent)}
+.poll-option{display:grid;gap:12px;border-top:1px solid var(--border);padding-top:14px}
+.poll-option .kit-row:nth-child(2){justify-content:start}
+.poll-option summary{color:#185747;font-size:13px}
+.upload-ticket,.scan-box{position:relative;border:1px dashed #92b0a4;border-radius:15px;padding:16px;background:#eff6f1;color:#164b40;display:grid;gap:6px}
+.upload-ticket:focus-within,.scan-box:focus-within{outline:2px solid #165548}
+.upload-ticket input,.scan-box input{width:1px;height:1px;opacity:0;position:absolute}
+.scan-box,.share-preview{margin-bottom:6px}
+.share-preview{padding:12px 16px;background:var(--surface);margin-bottom:16px;display:block}
+.share-preview pre{white-space:pre-wrap;font:14px/1.6 var(--font-sans);margin:12px 0}
+.kit-download{overflow-wrap:anywhere}
+@media(max-width:760px){.kit-columns{grid-template-columns:minmax(0,1fr);gap:0}.kit-card{padding:16px}.tools h1{font-size:24px}.trip-tab{min-width:52px;flex-direction:column;gap:1px!important;padding-inline:1px!important;font-size:11px!important}.lang-choice{max-width:155px}}

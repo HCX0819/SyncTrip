@@ -1,4 +1,6 @@
 "use client";
+import { useText } from "@/components/Language";
+import SharePreview from "./SharePreview";
 import Today from "./Today";
 import { shorterRoute } from "@/lib/shorterRoute";
 import DayMap from "./DayMap";
@@ -63,6 +65,7 @@ import ItemTimePicker from "./ItemTimePicker";
 import DayWeather from "./DayWeather";
 
 interface Props {
+  initialDay?: number;
   onExpenses: () => void;
   trip: Trip;
   places: SavedPlace[];
@@ -92,12 +95,13 @@ function closedWarning(place: SavedPlace, date: Date | null): string | null {
   return `⚠ Closed on ${date.toLocaleDateString("en-US", { weekday: "long" })}s`;
 }
 
-export default function ItineraryView({ onExpenses, trip, places, onUpdate, syncTick }: Props) {
+export default function ItineraryView({ initialDay, onExpenses, trip, places, onUpdate, syncTick }: Props) {
+  const tr = useText();
   const [items, setItems] = useState<ItineraryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const status = tripStatus(trip.start_date, trip.end_date);
   const today = status.kind === "ongoing" ? status.day : null;
-  const [activeDay, setActiveDay] = useState(today ?? 1);
+  const [activeDay, setActiveDay] = useState(initialDay ?? today ?? 1);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -444,7 +448,7 @@ export default function ItineraryView({ onExpenses, trip, places, onUpdate, sync
                   onClick={() => setShowAssignModal(true)}
                   disabled={readOnly}
                 >
-                  + Add Spot
+                  + {tr("Add Spot", "Tambah", "添加地点")}
                 </button>
               </div>
             </div>
@@ -489,6 +493,18 @@ export default function ItineraryView({ onExpenses, trip, places, onUpdate, sync
               </div>
             )}
 
+            {!loading && currentDayItems.length > 0 && (
+              <SharePreview
+                message={[
+                  trip.name,
+                  dayLabel(currentDay),
+                  ...currentDayItems.map(
+                    (x, i) =>
+                      i + 1 + ". " + (x.start_time ? x.start_time.slice(0, 5) + " · " : "") + placeFor(x)!.title,
+                  ),
+                ].join("\n")}
+              />
+            )}
             {!loading && today === currentDay && (
               <Today
                 day={currentDay}
@@ -530,20 +546,31 @@ export default function ItineraryView({ onExpenses, trip, places, onUpdate, sync
             {!loading && !readOnly && (
               <div className="plan-tools">
                 <button className="btn btn-ghost btn-sm" onClick={() => setPreview(!preview)}>
-                  {preview ? "Close preview" : "✦ Generate itinerary"}
+                  {preview
+                    ? tr("Close preview", "Tutup pratonton", "关闭预览")
+                    : tr("✦ Generate itinerary", "✦ Jana jadual", "✦ 生成行程")}
                 </button>
                 {preview && (
                   <>
                     <p>
-                      Based on votes, nearby stops and closed days. Existing stops stay in place. Check times
-                      before traveling.
+                      {tr(
+                        "Based on votes, nearby stops and closed days. Existing stops stay in place. Check times before traveling.",
+                        "Berdasarkan undian, jarak dan hari tutup. Semak masa sebelum bertolak.",
+                        "根据投票、距离和休息日安排，保留现有行程。出发前请确认时间。",
+                      )}
                     </p>
                     <label>
-                      Daily pace{" "}
+                      {tr("Daily pace", "Rentak harian", "行程节奏")}{" "}
                       <select value={pace} onChange={(e) => setPace(e.target.value as typeof pace)}>
-                        <option value="relaxed">Relaxed · up to 4 stops</option>
-                        <option value="balanced">Balanced · up to 6 stops</option>
-                        <option value="busy">Busy · up to 8 stops</option>
+                        <option value="relaxed">
+                          {tr("Relaxed · up to 4 stops", "Santai · 4 tempat", "轻松 · 最多4站")}
+                        </option>
+                        <option value="balanced">
+                          {tr("Balanced · up to 6 stops", "Sederhana · 6 tempat", "适中 · 最多6站")}
+                        </option>
+                        <option value="busy">
+                          {tr("Busy · up to 8 stops", "Padat · 8 tempat", "紧凑 · 最多8站")}
+                        </option>
                       </select>
                     </label>
                     {draft.map((x) => (
@@ -556,10 +583,11 @@ export default function ItineraryView({ onExpenses, trip, places, onUpdate, sync
                     ))}
                     {draft.length ? (
                       <button className="btn btn-primary btn-sm" disabled={isPending} onClick={applyPlan}>
-                        Add {draft.length} {draft.length === 1 ? "stop" : "stops"}
+                        {tr("Add", "Tambah", "添加")} {draft.length}{" "}
+                        {tr(draft.length === 1 ? "stop" : "stops", "tempat", "站")}
                       </button>
                     ) : (
-                      "No eligible stops left."
+                      tr("No eligible stops left.", "Tiada tempat yang sesuai.", "暂无合适的地点。")
                     )}
                   </>
                 )}

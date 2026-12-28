@@ -1,4 +1,5 @@
 "use client";
+import { useText } from "@/components/Language";
 import { yes } from "@/lib/plan";
 import { useItineraryItems } from "@/lib/useItineraryItems";
 import { tripTotalDays, addPlaceToDay } from "@/lib/itinerary";
@@ -48,6 +49,15 @@ export default function MoodboardView({
   onPlaceAdded,
   onVoteChanged,
 }: Props) {
+  const tr = useText();
+  const votes: Record<string, string> = {
+    "All votes": tr("All votes", "Semua undi", "所有投票"),
+    "Most voted": tr("Most voted", "Undian tertinggi", "票数最高"),
+    "Everyone agrees": tr("Everyone agrees", "Semua setuju", "全员赞成"),
+    "My vote needed": tr("My vote needed", "Perlu undi saya", "等我投票"),
+    Undecided: tr("Undecided", "Belum diputuskan", "尚未决定"),
+    Unscheduled: tr("Unscheduled", "Belum dijadualkan", "未安排"),
+  };
   const [filter, setFilter] = useState<Filter>("all");
   const searchParams = useSearchParams();
   // A link shared into the app via /share arrives as ?share=<url>.
@@ -135,23 +145,26 @@ export default function MoodboardView({
     >
       <div className="trip-status">
         <div style={{ flex: "1 1 290px" }}>
-          <h3>Trip progress</h3>
+          <h3>{tr("Trip progress", "Kemajuan perjalanan", "行程进度")}</h3>
           <p>
-            {places.filter(waiting).length} awaiting your vote ·{" "}
-            {places.filter((p) => p.booking_status === "needed").length} need booking ·{" "}
-            {places.filter(scheduled).length}/{places.length} planned
+            {places.filter(waiting).length} {tr("awaiting your vote", "menunggu undi", "待投票")} ·{" "}
+            {places.filter((p) => p.booking_status === "needed").length}{" "}
+            {tr("need booking", "perlu ditempah", "待预订")} · {places.filter(scheduled).length}/{places.length}{" "}
+            {tr("planned", "dirancang", "已安排")}
           </p>
           {online && summary && <p>{summary}</p>}
         </div>
         <select aria-label="Group decisions" value={sort} onChange={(e) => setSort(e.target.value)}>
           {["All votes", "Most voted", "Everyone agrees", "My vote needed", "Undecided", "Unscheduled"].map(
             (v) => (
-              <option key={v}>{v}</option>
+              <option key={v} value={v}>
+                {votes[v]}
+              </option>
             ),
           )}
         </select>
         {alerts}
-        <button onClick={onPlan}>Plan days →</button>
+        <button onClick={onPlan}>{tr("Plan days", "Rancang", "规划行程")} →</button>
       </div>
       <p role="status" style={{ textAlign: "center" }}>
         {notice}
@@ -184,7 +197,18 @@ export default function MoodboardView({
               color: filter === cat.value ? "var(--accent)" : "var(--text-muted)",
             }}
           >
-            {cat.label}
+            {tr(
+              cat.label,
+              {
+                all: "Semua",
+                stay: "Inap",
+                eat: "Makan",
+                do: "Aktiviti",
+                other: "Lain",
+                needed: "Perlu ditempah",
+              }[cat.value],
+              { all: "全部", stay: "住宿", eat: "餐饮", do: "活动", other: "其他", needed: "待预订" }[cat.value],
+            )}
           </button>
         ))}
       </div>
@@ -246,7 +270,7 @@ export default function MoodboardView({
                 }}
               >
                 <span>
-                  {place.votes?.length ?? 0}/{memberCount} voted
+                  {place.votes?.length ?? 0}/{memberCount} {tr("voted", "mengundi", "已投票")}
                 </span>
                 <select
                   className="btn btn-ghost btn-sm"
@@ -263,7 +287,11 @@ export default function MoodboardView({
                     setBusy(false);
                   }}
                 >
-                  <option value="">{scheduled(place) ? "Scheduled ✓" : "+ Add to day"}</option>
+                  <option value="">
+                    {scheduled(place)
+                      ? tr("Scheduled ✓", "Dijadualkan ✓", "已安排 ✓")
+                      : tr("+ Add to day", "+ Jadualkan", "+ 加入行程")}
+                  </option>
                   {Array.from({ length: tripTotalDays(trip) }, (_, i) => (
                     <option
                       key={i}

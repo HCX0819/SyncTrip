@@ -251,3 +251,31 @@ body:has(.welcome) {
 .welcome h1 {
   color: #163e36;
 }
+
+@media (max-width: 960px) {
+  .welcome header nav {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .welcome header {
+    display: grid;
+    grid-template-columns: auto auto;
+    height: auto;
+    padding-top: 16px;
+  }
+  .welcome header .lang-choice {
+    grid-column: 1/3;
+    grid-row: 2;
+    justify-self: end;
+  }
+  .welcome .hero {
+    padding-top: 14px;
+  }
+  .welcome .outline {
+    padding: 10px 12px;
+  }
+  .welcome .caption h2 {
+    font-size: 28px;
+  }
+}

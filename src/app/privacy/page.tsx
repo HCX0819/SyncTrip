@@ -71,7 +71,9 @@ export default function PrivacyPage() {
             itinerary plans. Trip content is visible to every member of that trip.
           </li>
           <li style={li}>
-            <strong>Place search queries</strong> — text you type into place search is sent to our geocoding
+            <strong>Personal documents</strong> — uploaded tickets are stored in your account and are not visible to other travelers. They are deleted when you leave or are removed from a trip, when the trip is deleted or when you delete your account. Keep a separate copy.</li>
+<li style={li}><strong>Travel tools</strong> — trip members can see your date proposals and responses. Receipt scans and group recommendations run on your device. Opening WhatsApp passes the displayed summary to WhatsApp. A cookie remembers your language selection.</li>
+<li style={li}><strong>Place search queries</strong> — text you type into place search is sent to our geocoding
             provider to find matching places.
           </li>
           <li style={li}>

@@ -12,7 +12,9 @@ export interface TripSnapshotData {
   trip: Trip;
   members: TripMember[];
   places: SavedPlace[];
-  items: ItineraryItem[]; lists:ChecklistItem[]; expenses:Expense[];
+  items: ItineraryItem[];
+  lists: ChecklistItem[];
+  expenses: Expense[];
 }
 
 export type TripSnapshot = Partial<TripSnapshotData> & {
@@ -41,7 +43,7 @@ export function saveTripSnapshot(tripId: string, data: Partial<TripSnapshotData>
     const previous = loadTripSnapshot(tripId);
     const updated = { ...(previous?.updated ?? {}) };
     for (const key of Object.keys(data) as (keyof TripSnapshotData)[]) updated[key] = now;
-    if(data.trip) data={...data,trip:{...data.trip,invite_token:undefined}};
+    if (data.trip) data = { ...data, trip: { ...data.trip, invite_token: undefined } };
     const next: TripSnapshot = { ...previous, ...data, savedAt: now, updated };
     localStorage.setItem(PREFIX + tripId, JSON.stringify(next));
   } catch {
@@ -68,4 +70,14 @@ export function formatSavedAt(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "earlier";
   return date.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+export function forgetTrip(tripId: string) {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key === PREFIX + tripId || key.startsWith(PREFIX + tripId + ":checks:")) localStorage.removeItem(key);
+    }
+  } catch {
+    /* Storage disabled. */
+  }
 }

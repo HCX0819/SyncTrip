@@ -1,5 +1,6 @@
 "use client";
 
+import ReceiptScan from "./ReceiptScan";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { Expense, SavedPlace, TripMember } from "@/lib/types";
@@ -243,6 +244,19 @@ export default function AddExpenseSheet({
         </h2>
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          {!isSettlement && !fetching && (
+            <ReceiptScan
+              currency={source}
+              onUse={(unit, amount) => {
+                if (unit !== source) {
+                  setRate("");
+                  setQuote("");
+                  setSource(unit);
+                }
+                setAmountInput(amount);
+              }}
+            />
+          )}
           <div>
             <label htmlFor="expense-description" style={labelStyle}>
               DESCRIPTION *

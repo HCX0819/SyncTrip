@@ -43,6 +43,16 @@ export function useTripSync(tripId: string, sync: () => void, { paused = false }
         { event: "INSERT", schema: "public", table: "trip_activity", filter: "trip_id=eq." + tripId },
         live,
       )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "trip_dates", filter: "trip_id=eq." + tripId },
+        live,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "date_responses", filter: "trip_id=eq." + tripId },
+        live,
+      )
       .subscribe();
     function run() {
       if (document.visibilityState !== "visible" || !navigator.onLine || pausedRef.current) return;

@@ -4,12 +4,15 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import type { Trip, TripMember, SavedPlace } from "@/lib/types";
 import AlertToggle from "./AlertToggle";
+import { flushChecks } from "@/lib/pendingChecks";
 import OfflineRecords from "./OfflineRecords";
 import MoodboardView from "./MoodboardView";
 import MapView from "./MapView";
 import ItineraryView from "./ItineraryView";
 import ListsView from "./ListsView";
 import ExpensesView from "./ExpensesView";
+import { useText } from "@/components/Language";
+import TripTools from "./TripTools";
 import TripSettingsSheet from "./TripSettingsSheet";
 import ActivityFeedSheet from "./ActivityFeedSheet";
 import { useOnlineStatus } from "@/components/layout/OfflineBanner";
@@ -20,7 +23,7 @@ import { useTripSync } from "@/lib/useTripSync";
 import { formatSavedAt, loadTripSnapshot, saveTripSnapshot } from "@/lib/tripSnapshot";
 
 const noSubscription = () => () => {};
-type Tab = "moodboard" | "map" | "itinerary" | "expenses" | "lists";
+type Tab = "tools" | "moodboard" | "map" | "itinerary" | "expenses" | "lists";
 
 interface Props {
   trip: Trip;
@@ -39,6 +42,7 @@ export default function TripTabs({
   const [snapshot, setSnapshot] = useState<{ trip?: Trip; members?: TripMember[]; savedAt: string } | null>(null);
   const trip = snapshot?.trip ?? serverTrip;
   const members = snapshot?.members ?? serverMembers;
+  const t = useText();
   const params = useSearchParams();
   const initial = params.get("tab");
   const mounted = useSyncExternalStore(
@@ -46,12 +50,14 @@ export default function TripTabs({
     () => true,
     () => false,
   );
+  const [targetDay, setTargetDay] = useState<number>();
   const [selection, setActiveTab] = useState<Tab | null>(null);
   const activeTab: Tab =
     selection ??
     (params.has("share")
       ? "moodboard"
-      : initial === "expenses" ||
+      : initial === "tools" ||
+          initial === "expenses" ||
           initial === "lists" ||
           initial === "map" ||
           initial === "itinerary" ||
@@ -89,11 +95,12 @@ export default function TripTabs({
   }
 
   const tabs: { id: Tab; label: string; icon: string }[] = [
-    { id: "moodboard", label: "Moodboard", icon: "⊞" },
-    { id: "map", label: "Map", icon: "◎" },
-    { id: "itinerary", label: "Itinerary", icon: "☰" },
-    { id: "expenses", label: "Expenses", icon: "¤" },
-    { id: "lists", label: "Lists", icon: "☑" },
+    { id: "moodboard", label: t("Moodboard", "Idea", "灵感"), icon: "⊞" },
+    { id: "map", label: t("Map", "Peta", "地图"), icon: "◎" },
+    { id: "itinerary", label: t("Itinerary", "Jadual", "行程"), icon: "☰" },
+    { id: "expenses", label: t("Expenses", "Belanja", "费用"), icon: "¤" },
+    { id: "lists", label: t("Lists", "Senarai", "清单"), icon: "☑" },
+    { id: "tools", label: t("Tools", "Alat", "工具"), icon: "✦" },
   ];
 
   async function fetchPlaces() {
@@ -181,6 +188,24 @@ export default function TripTabs({
     { paused: showInvite || showSettings || showActivity },
   );
   const online = useOnlineStatus();
+  const [checkTick, setCheckTick] = useState(0);
+  const [checkError, setCheckError] = useState(false);
+  useEffect(() => {
+    if (!online) return;
+    let live = true;
+    flushChecks(trip.id, currentUserId)
+      .then((changed) => {
+        if (!live) return;
+        setCheckError(false);
+        if (changed) setCheckTick((n) => n + 1);
+      })
+      .catch(() => {
+        if (live) setCheckError(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [trip.id, currentUserId, online, syncTick]);
 
   const startDate = formatTripDate(trip.start_date, { month: "short", day: "numeric" });
   const endDate = formatTripDate(trip.end_date, { month: "short", day: "numeric", year: "numeric" });
@@ -224,7 +249,7 @@ export default function TripTabs({
                 gap: "4px",
               }}
             >
-              ← Trips
+              ← {t("Trips", "Perjalanan", "旅程")}
             </button>
             <h1
               style={{
@@ -293,7 +318,7 @@ export default function TripTabs({
               onClick={() => setShowInvite(true)}
               disabled={!online}
             >
-              + Invite
+              + {t("Invite", "Jemput", "邀请")}
             </button>
             <button
               id="trip-settings-btn"
@@ -377,7 +402,11 @@ export default function TripTabs({
               key={tab.id}
               className="trip-tab"
               id={`tab-${tab.id}`}
-              onClick={() => setActiveTab(tab.id)}
+              aria-pressed={activeTab === tab.id}
+              onClick={() => {
+                setTargetDay(undefined);
+                setActiveTab(tab.id);
+              }}
               style={{
                 flex: 1,
                 padding: "10px 4px",
@@ -402,8 +431,31 @@ export default function TripTabs({
         </div>
       </header>
 
+      {online && checkError && activeTab === "lists" && (
+        <p role="alert">
+          {t(
+            "Checklist sync unavailable. Retrying automatically.",
+            "Penyegerakan gagal. Mencuba semula.",
+            "清单同步失败，将自动重试。",
+          )}
+        </p>
+      )}
       {/* Tab content */}
       <div style={{ flex: 1, overflow: "hidden", display: "flex", flexDirection: "column", minHeight: 0 }}>
+        {activeTab === "tools" && (
+          <TripTools
+            trip={trip}
+            currentUserId={currentUserId}
+            members={members}
+            places={places}
+            syncTick={syncTick}
+            online={online}
+            onPlan={(day) => {
+              setTargetDay(day);
+              setActiveTab("itinerary");
+            }}
+          />
+        )}
         {activeTab === "moodboard" && (
           <MoodboardView
             alerts={<AlertToggle tripId={trip.id} />}
@@ -429,6 +481,7 @@ export default function TripTabs({
         )}
         {activeTab === "itinerary" && (
           <ItineraryView
+            initialDay={targetDay}
             onExpenses={() => setActiveTab("expenses")}
             trip={trip}
             places={places}
@@ -437,10 +490,15 @@ export default function TripTabs({
           />
         )}
         {!online && (activeTab === "lists" || activeTab === "expenses") && (
-          <OfflineRecords key={activeTab} tab={activeTab} trip={trip} />
+          <OfflineRecords user={currentUserId} key={activeTab} tab={activeTab} trip={trip} />
         )}
         {online && activeTab === "lists" && (
-          <ListsView tripId={trip.id} members={members} currentUserId={currentUserId} syncTick={syncTick} />
+          <ListsView
+            tripId={trip.id}
+            members={members}
+            currentUserId={currentUserId}
+            syncTick={syncTick + checkTick}
+          />
         )}
         {online && activeTab === "expenses" && (
           <ExpensesView

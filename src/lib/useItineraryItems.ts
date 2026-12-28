@@ -12,6 +12,7 @@ import type { ItineraryItem } from "./types";
  */
 export function useItineraryItems(tripId: string, syncTick?: number) {
   const [supabase] = useState(() => createClient());
+  const [loaded, setLoaded] = useState(false);
   const [items, setItems] = useState<ItineraryItem[]>([]);
 
   const reload = useCallback(async () => {
@@ -21,11 +22,15 @@ export function useItineraryItems(tripId: string, syncTick?: number) {
       .eq("trip_id", tripId)
       .order("sort_order", { ascending: true });
     if (data) {
+      setLoaded(true);
       setItems(data as ItineraryItem[]);
       saveTripSnapshot(tripId, { items: data as ItineraryItem[] });
     } else if (!navigator.onLine) {
       const saved = loadTripSnapshot(tripId);
-      if (saved?.items) setItems(saved.items);
+      if (saved?.items) {
+        setItems(saved.items);
+        setLoaded(true);
+      }
     }
   }, [supabase, tripId]);
 
@@ -35,5 +40,5 @@ export function useItineraryItems(tripId: string, syncTick?: number) {
     reload();
   }, [reload, syncTick]);
 
-  return { items, setItems, reload, supabase };
+  return { loaded, items, setItems, reload, supabase };
 }
