@@ -1,3 +1,6 @@
+import { cookies } from "next/headers";
+import { translator, localeOf } from "@/lib/language";
+import { LanguagePicker } from "@/components/Language";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
@@ -212,6 +215,7 @@ export default async function DashboardPage() {
 
   if (!user) redirect("/login");
 
+  const tr = translator(localeOf((await cookies()).get("synctrip-lang")?.value));
   const memberships = await getTrips(user.id);
   const sorted = sortTrips(memberships);
   const lead = sorted.find((m) => m.status.kind !== "past");
@@ -256,6 +260,9 @@ export default async function DashboardPage() {
         >
           SyncTrip
         </p>
+        <div style={{ position: "absolute", top: 32, right: 20 }}>
+          <LanguagePicker />
+        </div>
         <h1
           style={{
             fontSize: "26px",
@@ -263,14 +270,16 @@ export default async function DashboardPage() {
             color: "var(--text)",
           }}
         >
-          {firstName ? "Welcome, " + firstName : "Your trips"}
+          {firstName
+            ? tr("Welcome, ", "Selamat datang, ", "欢迎，") + firstName
+            : tr("Your trips", "Perjalanan anda", "我的旅程")}
         </h1>
         <Link
           id="templates-link"
           href="/templates"
           style={{ display: "inline-block", marginTop: "6px", fontSize: "13px", color: "var(--blue)" }}
         >
-          Start from a template →
+          {tr("Start from a template", "Guna templat", "从模板开始")} →
         </Link>
       </header>
 
@@ -295,31 +304,45 @@ export default async function DashboardPage() {
             <div>
               <small>
                 {lead.status.kind === "ongoing"
-                  ? "ON YOUR TRIP · DAY " + lead.status.day
+                  ? tr("ON YOUR TRIP · DAY ", "DALAM PERJALANAN · HARI ", "旅行中 · 第 ") + lead.status.day
                   : lead.status.kind === "upcoming"
-                    ? "NEXT TRIP · " + lead.status.daysUntil + " DAYS TO GO"
-                    : "IN PLANNING"}
+                    ? tr("NEXT TRIP · ", "PERJALANAN SETERUSNYA · ", "下次旅行 · ") +
+                      lead.status.daysUntil +
+                      tr(" DAYS TO GO", " HARI LAGI", " 天后")
+                    : tr("IN PLANNING", "DALAM PERANCANGAN", "计划中")}
               </small>
               <h2>{focus.name}</h2>
               <p>
                 {focus.destination} · {focus.trip_members.length}{" "}
-                {focus.trip_members.length === 1 ? "traveler" : "travelers"}
+                {tr(focus.trip_members.length === 1 ? "traveler" : "travelers", "pengembara", "位旅客")}
               </p>
               <p>{formatDateRange(focus.start_date, focus.end_date)}</p>
             </div>
             <div className="journey-links">
               {places?.data && (
                 <Link href={"/trips/" + focus.id + "?tab=moodboard"}>
-                  {places.data.filter((p) => !p.votes.some((v) => v.user_id === user.id)).length} awaiting your
-                  vote · {places.data.filter((p) => p.booking_status === "needed").length} to book
+                  {places.data.filter((p) => !p.votes.some((v) => v.user_id === user.id)).length}{" "}
+                  {tr("awaiting your vote", "menunggu undi", "待投票")} ·{" "}
+                  {places.data.filter((p) => p.booking_status === "needed").length}{" "}
+                  {tr("to book", "perlu ditempah", "待预订")}
                 </Link>
               )}
               {tasks?.count != null && (
-                <Link href={"/trips/" + focus.id + "?tab=lists"}>{tasks.count} tasks assigned to you</Link>
+                <Link href={"/trips/" + focus.id + "?tab=lists"}>
+                  {tasks.count} {tr("tasks assigned to you", "tugasan anda", "项任务")}
+                </Link>
               )}
-              <Link href={"/trips/" + focus.id + "?tab=expenses"}>Check budget →</Link>
+              <Link href={"/trips/" + focus.id + "?tab=tools"}>
+                {tr("Date poll & tickets", "Undi tarikh dan tiket", "日期投票与票据")} →
+              </Link>
+              <Link href={"/trips/" + focus.id + "?tab=expenses"}>
+                {tr("Check budget", "Lihat bajet", "查看预算")} →
+              </Link>
               <Link href={"/trips/" + focus.id + "?tab=itinerary"}>
-                {lead.status.kind === "ongoing" ? "Open today’s plan" : "Continue planning"} →
+                {lead.status.kind === "ongoing"
+                  ? tr("Open today’s plan", "Jadual hari ini", "今日行程")
+                  : tr("Continue planning", "Teruskan merancang", "继续计划")}{" "}
+                →
               </Link>
             </div>
           </section>
@@ -349,19 +372,27 @@ export default async function DashboardPage() {
                 marginBottom: "10px",
               }}
             >
-              No trips yet
+              {tr("No trips yet", "Belum ada perjalanan", "暂无旅程")}
             </h2>
             <p style={{ color: "var(--text-muted)", fontSize: "14px", marginBottom: "32px" }}>
-              Create your first trip and invite your crew.
+              {tr(
+                "Create your first trip and invite your crew.",
+                "Rancang perjalanan pertama anda bersama rakan.",
+                "创建旅程并邀请好友。",
+              )}
             </p>
             <Link href="/trips/new" className="btn btn-primary">
-              Plan a trip
+              {tr("Plan a trip", "Rancang perjalanan", "规划旅程")}
             </Link>
           </div>
         ) : (
           <>
             {sorted.length > (lead ? 1 : 0) && (
-              <h2 style={{ fontSize: 22, marginBottom: 16 }}>{lead ? "Other trips" : "Past trips"}</h2>
+              <h2 style={{ fontSize: 22, marginBottom: 16 }}>
+                {lead
+                  ? tr("Other trips", "Perjalanan lain", "其他旅程")
+                  : tr("Past trips", "Perjalanan lepas", "以往旅程")}
+              </h2>
             )}
             <div
               style={{
@@ -384,7 +415,7 @@ export default async function DashboardPage() {
 
       {/* FAB — Google Maps style blue pill */}
       <Link id="create-trip-fab" href="/trips/new" className="fab-btn" title="Create new trip">
-        + New Trip
+        + {tr("New Trip", "Perjalanan baharu", "新建旅程")}
       </Link>
     </div>
   );

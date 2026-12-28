@@ -1,5 +1,7 @@
 "use client";
 
+import { useText } from "@/components/Language";
+import { COMMON_CURRENCIES } from "@/lib/settle";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -11,9 +13,11 @@ function capitalizeFirst(value: string) {
 }
 
 export default function NewTripPage() {
+  const t = useText();
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [form, setForm] = useState({
+    currency: "USD",
     name: "",
     destination: "",
     start_date: "",
@@ -40,9 +44,18 @@ export default function NewTripPage() {
         return;
       }
 
-      const {data:id,error}=await supabase.rpc("create_owned_trip",{p_name:capitalizeFirst(form.name),p_destination:capitalizeFirst(form.destination),p_start:form.start_date||null,p_end:form.end_date||null});
-if(error||!id){setError(error?.message??"Could not create trip");return}
-router.push("/trips/"+id);
+      const { data: id, error } = await supabase.rpc("create_trip_with_currency", {
+        p_currency: form.currency,
+        p_name: capitalizeFirst(form.name),
+        p_destination: capitalizeFirst(form.destination),
+        p_start: form.start_date || null,
+        p_end: form.end_date || null,
+      });
+      if (error || !id) {
+        setError(error?.message ?? "Could not create trip");
+        return;
+      }
+      router.push("/trips/" + id);
     });
   }
 
@@ -62,7 +75,7 @@ router.push("/trips/"+id);
         style={{ marginBottom: "32px" }}
         onClick={() => router.back()}
       >
-        ← Back
+        ← {t("Back", "Kembali", "返回")}
       </button>
 
       <h1
@@ -73,28 +86,35 @@ router.push("/trips/"+id);
           marginBottom: "8px",
         }}
       >
-        New trip
+        {t("New trip", "Perjalanan baharu", "新建旅程")}
       </h1>
       <p style={{ color: "var(--text-muted)", fontSize: "14px", marginBottom: "40px" }}>
-        Give your adventure a name and tell us where you&apos;re headed.
+        {t(
+          "Choose a destination. You can poll friends for dates later.",
+          "Pilih destinasi. Undi tarikh bersama rakan kemudian.",
+          "选择目的地，之后可邀请好友投票决定日期。",
+        )}
       </p>
 
-      <form
-        onSubmit={handleSubmit}
-        style={{ display: "flex", flexDirection: "column", gap: "20px" }}
-      >
+      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
         <div>
           <label
             htmlFor="trip-name"
-            style={{ display: "block", fontSize: "13px", color: "var(--text-muted)", marginBottom: "8px", letterSpacing: "0.05em" }}
+            style={{
+              display: "block",
+              fontSize: "13px",
+              color: "var(--text-muted)",
+              marginBottom: "8px",
+              letterSpacing: "0.05em",
+            }}
           >
-            TRIP NAME
+            {t("TRIP NAME", "NAMA PERJALANAN", "旅程名称")}
           </label>
           <input
             id="trip-name"
             className="input"
             name="name"
-            placeholder="e.g. Tokyo Summer '26"
+            placeholder="e.g. Tokyo in spring"
             value={form.name}
             onChange={handleChange}
             required
@@ -104,9 +124,15 @@ router.push("/trips/"+id);
         <div>
           <label
             htmlFor="destination"
-            style={{ display: "block", fontSize: "13px", color: "var(--text-muted)", marginBottom: "8px", letterSpacing: "0.05em" }}
+            style={{
+              display: "block",
+              fontSize: "13px",
+              color: "var(--text-muted)",
+              marginBottom: "8px",
+              letterSpacing: "0.05em",
+            }}
           >
-            DESTINATION
+            {t("DESTINATION", "DESTINASI", "目的地")}
           </label>
           <input
             id="destination"
@@ -123,9 +149,15 @@ router.push("/trips/"+id);
           <div>
             <label
               htmlFor="start-date"
-              style={{ display: "block", fontSize: "13px", color: "var(--text-muted)", marginBottom: "8px", letterSpacing: "0.05em" }}
+              style={{
+                display: "block",
+                fontSize: "13px",
+                color: "var(--text-muted)",
+                marginBottom: "8px",
+                letterSpacing: "0.05em",
+              }}
             >
-              FROM
+              {t("FROM", "DARI", "开始")}
             </label>
             <input
               id="start-date"
@@ -134,15 +166,21 @@ router.push("/trips/"+id);
               name="start_date"
               value={form.start_date}
               onChange={handleChange}
-              style={{ colorScheme: "dark" }}
+              style={{ colorScheme: "light" }}
             />
           </div>
           <div>
             <label
               htmlFor="end-date"
-              style={{ display: "block", fontSize: "13px", color: "var(--text-muted)", marginBottom: "8px", letterSpacing: "0.05em" }}
+              style={{
+                display: "block",
+                fontSize: "13px",
+                color: "var(--text-muted)",
+                marginBottom: "8px",
+                letterSpacing: "0.05em",
+              }}
             >
-              TO
+              {t("TO", "HINGGA", "结束")}
             </label>
             <input
               id="end-date"
@@ -152,14 +190,24 @@ router.push("/trips/"+id);
               value={form.end_date}
               onChange={handleChange}
               min={form.start_date}
-              style={{ colorScheme: "dark" }}
+              style={{ colorScheme: "light" }}
             />
           </div>
         </div>
 
-        {error && (
-          <p style={{ color: "var(--red)", fontSize: "13px" }}>{error}</p>
-        )}
+        <label>
+          {t("Trip currency", "Mata wang perjalanan", "结算货币")}
+          <select
+            className="input"
+            value={form.currency}
+            onChange={(e) => setForm({ ...form, currency: e.target.value })}
+          >
+            {COMMON_CURRENCIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+        {error && <p style={{ color: "var(--red)", fontSize: "13px" }}>{error}</p>}
 
         <button
           id="create-trip-btn"
@@ -168,7 +216,9 @@ router.push("/trips/"+id);
           disabled={isPending}
           style={{ marginTop: "8px" }}
         >
-          {isPending ? "Creating…" : "Create trip →"}
+          {isPending
+            ? t("Creating…", "Mencipta…", "创建中…")
+            : t("Create trip →", "Cipta perjalanan →", "创建旅程 →")}
         </button>
       </form>
     </div>

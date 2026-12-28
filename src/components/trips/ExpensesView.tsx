@@ -1,4 +1,6 @@
 "use client";
+import { useText } from "@/components/Language";
+import SharePreview from "./SharePreview";
 import Budget from "./Budget";
 import { loadTripSnapshot, saveTripSnapshot } from "@/lib/tripSnapshot";
 
@@ -39,6 +41,7 @@ function todayLocal() {
 }
 
 export default function ExpensesView({ trip, members, places, currentUserId, syncTick }: Props) {
+  const tr = useText();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -98,6 +101,7 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
 
   const shares = expenses.flatMap((e) => e.expense_shares ?? []);
   const balances = computeBalances(expenses, shares);
+  const display = (id: string) => members.find((m) => m.user_id === id)?.profile?.display_name || "Traveller";
   const transfers = settleUp(balances);
   const spending = expenses.filter((e) => !e.is_settlement);
   const myShare = spending.reduce(
@@ -160,7 +164,7 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
         {/* Totals */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: "8px" }}>
           {[
-            { label: "Your share", value: money(myShare), color: "var(--text)" },
+            { label: tr("Your share", "Bahagian anda", "个人分摊"), value: money(myShare), color: "var(--text)" },
             {
               label: myBalance > 0 ? "You're owed" : myBalance < 0 ? "You owe" : "Balance",
               value: myBalance === 0 ? "Settled" : money(Math.abs(myBalance)),
@@ -177,7 +181,7 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
         </div>
 
         <button id="add-expense-btn" className="btn btn-primary btn-full" onClick={() => setEditing(null)}>
-          + Add expense
+          + {tr("Add expense", "Tambah belanja", "添加费用")}
         </button>
 
         {error && <p style={{ color: "var(--red)", fontSize: "13px" }}>{error}</p>}
@@ -185,7 +189,13 @@ export default function ExpensesView({ trip, members, places, currentUserId, syn
         {/* Who owes whom */}
         {transfers.length > 0 && (
           <div>
-            <p style={sectionTitleStyle}>SETTLE UP</p>
+            <p style={sectionTitleStyle}>{tr("SETTLE UP", "PENYELESAIAN", "结算")}</p>
+            <SharePreview
+              message={[
+                trip.name + " · " + currency,
+                ...transfers.map((x) => display(x.from) + " → " + display(x.to) + " · " + money(x.amount_cents)),
+              ].join("\n")}
+            />
             <div style={{ ...cardStyle, padding: "4px 16px" }}>
               {transfers.map((t, i) => {
                 const key = `${t.from}-${t.to}`;

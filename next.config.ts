@@ -21,6 +21,7 @@ const nextConfig: NextConfig = {
 export default withSentryConfig(
   withPWA({
     dest: "public",
+    publicExcludes: ["!noprecache/**/*","!ocr/**/*"],
     disable: process.env.NODE_ENV === "development",
     register: true,
     workboxOptions: { importScripts: ["/alerts.js"] },

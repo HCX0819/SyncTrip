@@ -1,4 +1,5 @@
 "use client";
+import { useText } from "@/components/Language";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -6,6 +7,7 @@ import { formatMoney, centsToInput, parseMoney } from "@/lib/settle";
 import type { Trip, Expense } from "@/lib/types";
 
 export default function Budget({ trip, owner, spending }: { trip: Trip; owner: boolean; spending: Expense[] }) {
+  const tr = useText();
   const currency = trip.currency ?? "USD";
   const money = (n: number) => formatMoney(n, currency);
   const limit = trip.budget_cents;
@@ -46,7 +48,9 @@ export default function Budget({ trip, owner, spending }: { trip: Trip; owner: b
   return (
     <section className="journey-panel">
       <div className="journey-line">
-        <strong>Group budget · {currency}</strong>
+        <strong>
+          {tr("Group budget", "Bajet kumpulan", "团队预算")} · {currency}
+        </strong>
         {owner && !edit && (
           <button
             onClick={() => {
@@ -55,7 +59,7 @@ export default function Budget({ trip, owner, spending }: { trip: Trip; owner: b
               setEdit(true);
             }}
           >
-            {limit ? "Edit budget" : "Set budget"}
+            {limit ? tr("Edit budget", "Ubah bajet", "修改预算") : tr("Set budget", "Tetapkan bajet", "设置预算")}
           </button>
         )}
       </div>
@@ -67,7 +71,7 @@ export default function Budget({ trip, owner, spending }: { trip: Trip; owner: b
           }}
         >
           <label>
-            Trip limit ({currency})
+            {tr("Trip limit", "Had perbelanjaan", "预算上限")} ({currency})
             <input
               className="input"
               inputMode="decimal"
@@ -77,23 +81,24 @@ export default function Budget({ trip, owner, spending }: { trip: Trip; owner: b
             />
           </label>
           <div className="journey-line">
-            <button disabled={busy}>Save</button>
+            <button disabled={busy}>{tr("Save", "Simpan", "保存")}</button>
             <button type="button" disabled={busy} onClick={() => setEdit(false)}>
-              Cancel
+              {tr("Cancel", "Batal", "取消")}
             </button>
           </div>
           {error && <p role="alert">{error}</p>}
         </form>
       )}
       <h2>
-        {money(total)} {limit ? "of " + money(limit) : "spent"}
+        {money(total)} {limit ? "/ " + money(limit) : tr("spent", "dibelanjakan", "已花费")}
       </h2>
       {!!limit && (
         <>
           <progress aria-label="Budget used" value={Math.min(total, limit)} max={limit} />
           <p role="status">
-            {money(Math.abs(limit - total))} {total > limit ? "over budget" : "remaining"} ·{" "}
-            {Math.round((total / limit) * 100)}% used
+            {money(Math.abs(limit - total))}{" "}
+            {total > limit ? tr("over budget", "melebihi bajet", "超出预算") : tr("remaining", "baki", "剩余")} ·{" "}
+            {Math.round((total / limit) * 100)}% {tr("used", "digunakan", "已使用")}
           </p>
         </>
       )}

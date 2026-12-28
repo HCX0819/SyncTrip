@@ -1,3 +1,6 @@
+import { cookies } from "next/headers";
+import { localeOf } from "@/lib/language";
+import { LanguageProvider } from "@/components/Language";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Welcome from "./Welcome";
@@ -12,5 +15,10 @@ export default async function HomePage() {
     redirect("/dashboard");
   }
 
-  return <Welcome/>;
+  const locale = localeOf((await cookies()).get("synctrip-lang")?.value);
+  return (
+    <LanguageProvider locale={locale}>
+      <Welcome />
+    </LanguageProvider>
+  );
 }

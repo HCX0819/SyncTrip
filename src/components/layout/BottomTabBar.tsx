@@ -1,5 +1,6 @@
 "use client";
 
+import {useText} from "@/components/Language";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -29,7 +30,7 @@ const tabs = [
 ];
 
 export default function BottomTabBar() {
-  const pathname = usePathname();
+  const t=useText();const pathname = usePathname();
 
   return (
     <nav
@@ -73,7 +74,7 @@ export default function BottomTabBar() {
             }}
           >
             {tab.icon(active)}
-            <span style={{ fontSize: "10px", fontWeight: active ? 600 : 400 }}>{tab.label}</span>
+            <span style={{ fontSize: "10px", fontWeight: active ? 600 : 400 }}>{tab.id==="tab-home"?t("Trips","Perjalanan","旅程"):t("Profile","Profil","个人资料")}</span>
           </Link>
         );
       })}

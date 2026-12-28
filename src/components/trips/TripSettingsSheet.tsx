@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import {forgetTrip} from "@/lib/tripSnapshot";import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { Expense, Trip, TripMember } from "@/lib/types";
@@ -152,7 +152,7 @@ export default function TripSettingsSheet({ trip, members, currentUserId, onClos
           : `${memberName(member)} still owes ${amount}.`) +
         ` Their expenses stay on the trip, but they won't be able to settle up here. Remove them anyway?`;
     }
-    if (!confirm(message)) return;
+    if (!confirm(message+" Removing this member also deletes their private trip documents.")) return;
     setBusy("remove");
     const { error } = await supabase.rpc("remove_member", {
       p_trip_id: trip.id,
@@ -209,7 +209,7 @@ export default function TripSettingsSheet({ trip, members, currentUserId, onClos
     } else if (isOwner) {
       message = `Leave ${trip.name}? Ownership will pass to ${memberName(successor)}, the earliest member to join.`;
     }
-    if (!confirm(message)) return;
+    if (!confirm(message+" Your private files for this trip will also be deleted.")) return;
 
     setBusy("leave");
     setDangerError(null);
@@ -219,7 +219,7 @@ export default function TripSettingsSheet({ trip, members, currentUserId, onClos
       setDangerError(error.message);
       return;
     }
-    router.push("/dashboard");
+    forgetTrip(trip.id);router.replace("/dashboard");
     router.refresh();
   }
 
@@ -233,7 +233,7 @@ export default function TripSettingsSheet({ trip, members, currentUserId, onClos
       setDangerError(error?.message ?? "Only the trip owner can delete this trip.");
       return;
     }
-    router.push("/dashboard");
+    forgetTrip(trip.id);router.replace("/dashboard");
     router.refresh();
   }
 
@@ -337,7 +337,7 @@ export default function TripSettingsSheet({ trip, members, currentUserId, onClos
                   ))}
                 </select>
                 <p style={{ color: "var(--text-muted)", fontSize: "12px", marginTop: "6px" }}>
-                  Used for all of this trip&rsquo;s expenses. Changing it doesn&rsquo;t convert existing amounts.
+                  Choose before setting a budget or adding expenses. Foreign expenses can use their original currency.
                 </p>
               </div>
 
